@@ -835,11 +835,6 @@ export function ClientHoursView({
     setSearch("");
   };
 
-  // Clientes com mais horas no período para atalhos rápidos
-  const topClients = useMemo(() => {
-    return clients.filter((c) => c.totalMinutes > 0).slice(0, 5);
-  }, [clients]);
-
   // URL de exportação para este cliente ou geral
   const exportUrl = (format: "csv" | "xlsx" | "pdf") => {
     const params = new URLSearchParams({
@@ -1058,38 +1053,6 @@ export function ClientHoursView({
                   ))}
                 </optgroup>
               </select>
-            </div>
-
-            {/* Chips de atalhos rápidos com Geral e maiores volumes */}
-            <div className="flex flex-wrap items-center gap-1.5 sm:pt-4">
-              <span className="text-xs text-muted-foreground">Atalhos:</span>
-              <button
-                type="button"
-                onClick={() => selectClient(ALL_CLIENTS_ID)}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-                  selectedClientId === ALL_CLIENTS_ID
-                    ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                    : "bg-muted/70 text-foreground hover:bg-muted"
-                }`}
-              >
-                <span>🌐 Geral (Todos)</span>
-                <span className="opacity-80">· {formatHours(allClientsSummary.totalHours)}</span>
-              </button>
-              {topClients.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => selectClient(c.id)}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-                    selectedClientId === c.id
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "bg-muted/70 text-foreground hover:bg-muted"
-                  }`}
-                >
-                  <span>{c.name}</span>
-                  <span className="opacity-80">· {formatHours(c.totalHours)}</span>
-                </button>
-              ))}
             </div>
           </div>
         </CardContent>
