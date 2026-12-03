@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ClockIcon, LayoutGridIcon, TableIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -83,8 +84,22 @@ export function ClientsPanel({
   canManageContracts?: boolean;
   onViewClientHours?: (clientId: string) => void;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [view, setView] = useState<"cards" | "tabela">("cards");
   const [sort, setSort] = useState<SortKey>(canSeeCosts ? "profit" : "consumption");
+
+  const openClientHours = (clientId: string) => {
+    if (onViewClientHours) {
+      onViewClientHours(clientId);
+      return;
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("aba", "horas-cliente");
+    params.set("cliente", clientId);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  };
 
   const sorted = [...items].sort((a, b) => {
     const pick = (item: PanelItem) =>
@@ -152,7 +167,7 @@ export function ClientsPanel({
                         {item.contractName} · {PERIODICITY_LABELS[item.periodicity]}
                       </p>
                     </div>
-                    <StatusBadge status={item.status} />
+                    {canSeeCosts ? <StatusBadge status={item.status} /> : null}
                   </div>
 
                   {canSeeCosts ? (
@@ -223,25 +238,18 @@ export function ClientsPanel({
                   {item.clientId && (
                     <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
                       <span className="text-muted-foreground">Apontamentos</span>
-                      {onViewClientHours ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            onViewClientHours(item.clientId!);
-                          }}
-                          className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
-                        >
-                          <ClockIcon className="size-3.5" />
-                          Ver horas do mês
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 font-medium text-primary">
-                          <ClockIcon className="size-3.5" />
-                          Ver horas do mês
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openClientHours(item.clientId!);
+                        }}
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
+                      >
+                        <ClockIcon className="size-3.5" />
+                        Ver horas do mês
+                      </button>
                     </div>
                   )}
                 </>
@@ -280,7 +288,7 @@ export function ClientsPanel({
                 )}
                 <TableHead className="text-right">Horas</TableHead>
                 <TableHead className="text-right">Consumo</TableHead>
-                <TableHead>Status</TableHead>
+                {canSeeCosts ? <TableHead>Status</TableHead> : null}
                 <TableHead className="text-right w-24">Extrato</TableHead>
               </TableRow>
             </TableHeader>
@@ -340,35 +348,23 @@ export function ClientsPanel({
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  <TableCell>
-                    <StatusBadge status={item.status} />
-                  </TableCell>
+                  {canSeeCosts ? (
+                    <TableCell>
+                      <StatusBadge status={item.status} />
+                    </TableCell>
+                  ) : null}
                   <TableCell className="text-right">
                     {item.clientId ? (
-                      onViewClientHours ? (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => onViewClientHours(item.clientId!)}
-                          title="Ver todas as horas deste cliente no mês"
-                          className="gap-1 text-xs"
-                        >
-                          <ClockIcon className="size-3.5" />
-                          Horas
-                        </Button>
-                      ) : (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          nativeButton={false}
-                          render={<Link href={`/dashboard?aba=cliente&cliente=${item.clientId}`} />}
-                          title="Ver todas as horas deste cliente no mês"
-                          className="gap-1 text-xs"
-                        >
-                          <ClockIcon className="size-3.5" />
-                          Horas
-                        </Button>
-                      )
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => openClientHours(item.clientId!)}
+                        title="Ver todas as horas deste cliente no mês"
+                        className="gap-1 text-xs"
+                      >
+                        <ClockIcon className="size-3.5" />
+                        Horas
+                      </Button>
                     ) : null}
                   </TableCell>
                 </TableRow>

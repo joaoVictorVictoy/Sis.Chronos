@@ -418,6 +418,7 @@ async function ManagerSummary({ canSeeCosts }: { canSeeCosts: boolean }) {
         )}
 
         {report.contracts.length > 0 ? (
+          canSeeCosts ? (
           <div className="flex flex-wrap items-center gap-3">
             {(Object.keys(byStatus) as HealthStatus[]).map((status) =>
               byStatus[status] > 0 ? (
@@ -430,6 +431,7 @@ async function ManagerSummary({ canSeeCosts }: { canSeeCosts: boolean }) {
               ) : null,
             )}
           </div>
+          ) : null
         ) : (
           <p className="text-sm text-muted-foreground">Nenhum contrato com movimento no período.</p>
         )}

@@ -60,7 +60,12 @@ export default async function ActivitiesPage() {
             <CardDescription>Ex.: BPO Financeiro, Planejamento Estratégico, Levantamento de informações.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ActivityForm areas={areaOptions} clients={clientOptions} clientAreas={clientAreaOptions} />
+            <ActivityForm
+              areas={areaOptions}
+              clients={clientOptions}
+              clientAreas={clientAreaOptions}
+              canManage={canManage}
+            />
           </CardContent>
         </Card>
       )}

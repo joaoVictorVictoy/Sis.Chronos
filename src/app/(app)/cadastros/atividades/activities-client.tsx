@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useState, useTransition } from "react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/page-header";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
-import { initialActionState } from "@/lib/actions";
+import { initialActionState, type ActionState } from "@/lib/actions";
 import { cn } from "@/lib/utils";
 import type { Tables } from "@/lib/database.types";
 import { createActivityAction, deleteActivityAction, updateActivityAction } from "./actions";
@@ -63,13 +63,17 @@ export function ActivityForm({
   areas,
   clients,
   clientAreas,
+  canManage = true,
 }: {
   areas: AreaOption[];
   clients: ClientOption[];
   clientAreas: ClientAreaOption[];
+  canManage?: boolean;
 }) {
-  const [state, formAction] = useActionState(createActivityAction, initialActionState);
+  const [state, setState] = useState<ActionState>(initialActionState);
+  const [isPending, startTransition] = useTransition();
   const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [activityName, setActivityName] = useState<string>("");
 
   // Áreas disponíveis para o cliente selecionado
   const availableAreas = useMemo(() => {
@@ -84,10 +88,28 @@ export function ActivityForm({
 
   const defaultArea = availableAreas.find((a) => a.active)?.id ?? availableAreas[0]?.id;
 
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await createActivityAction(state, formData);
+      setState(result);
+      if (result.success) {
+        setActivityName("");
+      }
+    });
+  };
+
   return (
-    <form action={formAction} className="grid gap-4">
+    <form onSubmit={handleSubmit} className="grid gap-4">
       <FormAlert state={state} />
-      <div className="grid gap-4 sm:grid-cols-[1.5fr_1.5fr_2fr_auto_auto] sm:items-end">
+      <div
+        className={
+          canManage
+            ? "grid gap-4 sm:grid-cols-[1.5fr_1.5fr_2fr_auto_auto] sm:items-end"
+            : "grid gap-4 sm:grid-cols-[1.5fr_1.5fr_2fr_auto] sm:items-end"
+        }
+      >
         <Field label="Cliente" htmlFor="clientId" errors={state.fieldErrors?.clientId}>
           <NativeSelect
             id="clientId"
@@ -106,14 +128,25 @@ export function ActivityForm({
         </Field>
 
         <Field label="Nome da atividade" htmlFor="name" errors={state.fieldErrors?.name}>
-          <Input id="name" name="name" required placeholder="Ex.: BPO Financeiro" />
+          <Input
+            id="name"
+            name="name"
+            value={activityName}
+            onChange={(e) => setActivityName(e.target.value)}
+            required
+            placeholder="Ex.: BPO Financeiro"
+          />
         </Field>
 
-        <label className="flex items-center gap-2 pb-2 text-sm whitespace-nowrap">
-          <NativeCheckbox name="billable" defaultChecked />
-          Faturável
-        </label>
-        <SubmitButton>Adicionar</SubmitButton>
+        {canManage ? (
+          <label className="flex items-center gap-2 pb-2 text-sm whitespace-nowrap">
+            <NativeCheckbox name="billable" defaultChecked />
+            Faturável
+          </label>
+        ) : (
+          <input type="hidden" name="billable" value="on" />
+        )}
+        <SubmitButton pending={isPending}>Adicionar</SubmitButton>
       </div>
     </form>
   );

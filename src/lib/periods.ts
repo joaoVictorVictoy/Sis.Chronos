@@ -54,8 +54,7 @@ export function resolvePeriod(
   const preset = (params.periodo ?? "mes-atual") as PeriodPreset;
 
   if ((preset === "personalizado" || !params.periodo) && isDate(params.de) && isDate(params.ate)) {
-    const from = params.de!;
-    const to = params.ate!;
+    const [from, to] = params.de! <= params.ate! ? [params.de!, params.ate!] : [params.ate!, params.de!];
     return { from, to, preset: "personalizado", label: "Período personalizado" };
   }
 

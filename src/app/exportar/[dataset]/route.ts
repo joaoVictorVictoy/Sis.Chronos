@@ -25,7 +25,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "Relatório desconhecido." }, { status: 404 });
   }
 
-  const { tenant } = await requireContext();
+  const { tenant, profile } = await requireContext();
+  const canSeeCosts = profile.role === "admin" || profile.can_view_costs;
+  if ((dataset === "rentabilidade" || dataset === "gastos") && !canSeeCosts) {
+    return NextResponse.json({ error: "Sem permissão para exportar dados financeiros." }, { status: 403 });
+  }
+  if (dataset === "equipe" && profile.role === "colaborador") {
+    return NextResponse.json({ error: "Sem permissão para exportar dados da equipe." }, { status: 403 });
+  }
   const search = request.nextUrl.searchParams;
   const format = (search.get("formato") ?? "csv") as Format;
   if (!(format in FORMATS)) {

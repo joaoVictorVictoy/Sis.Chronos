@@ -1,4 +1,5 @@
 import type { ContractReport } from "@/lib/server/metrics.types";
+import { formatCurrency } from "@/lib/format";
 import { businessDaysBetween } from "@/lib/time";
 
 export type AlertLevel = "critico" | "atencao" | "info";
@@ -27,6 +28,7 @@ export type AlertInput = {
   /** Dias úteis sem apontamento que disparam alerta. */
   idleBusinessDays?: number;
   canManageContracts?: boolean;
+  canSeeCosts?: boolean;
 };
 
 const pct = (value: number) => `${Math.round(value * 100)}%`;
@@ -40,12 +42,13 @@ export function buildAlerts({
   today,
   idleBusinessDays = 3,
   canManageContracts = false,
+  canSeeCosts = true,
 }: AlertInput): Alert[] {
   const alerts: Alert[] = [];
 
   // Colaborador sem custo cadastrado distorce toda a rentabilidade:
   // as horas dele entram como custo zero.
-  if (missingCosts.length > 0) {
+  if (canSeeCosts && missingCosts.length > 0) {
     const withHours = missingCosts.filter((e) => Number(e.hours_last_90_days) > 0);
     alerts.push({
       id: "sem-custo",
@@ -63,25 +66,27 @@ export function buildAlerts({
     const href = canManageContracts ? `/contratos/${row.contract_id}` : undefined;
     const name = `${row.client_name} · ${row.contract_name}`;
 
-    if (profitability.status === "critico") {
-      alerts.push({
-        id: `critico-${row.contract_id}`,
-        level: "critico",
-        title: `${name} está crítico`,
-        detail:
-          profitability.profit < 0
-            ? `Prejuízo de ${Math.abs(profitability.profit).toFixed(2)} no período.`
-            : `Margem real de ${pct(profitability.realMargin ?? 0)} contra meta de ${pct(profitability.desiredMargin)}.`,
-        href,
-      });
-    } else if (profitability.status === "atencao") {
-      alerts.push({
-        id: `atencao-${row.contract_id}`,
-        level: "atencao",
-        title: `${name} abaixo da meta`,
-        detail: `Margem real de ${pct(profitability.realMargin ?? 0)} contra meta de ${pct(profitability.desiredMargin)}.`,
-        href,
-      });
+    if (canSeeCosts) {
+      if (profitability.status === "critico") {
+        alerts.push({
+          id: `critico-${row.contract_id}`,
+          level: "critico",
+          title: `${name} está crítico`,
+          detail:
+            profitability.profit < 0
+              ? `Prejuízo de ${formatCurrency(Math.abs(profitability.profit))} no período.`
+              : `Margem real de ${pct(profitability.realMargin ?? 0)} contra meta de ${pct(profitability.desiredMargin)}.`,
+          href,
+        });
+      } else if (profitability.status === "atencao") {
+        alerts.push({
+          id: `atencao-${row.contract_id}`,
+          level: "atencao",
+          title: `${name} abaixo da meta`,
+          detail: `Margem real de ${pct(profitability.realMargin ?? 0)} contra meta de ${pct(profitability.desiredMargin)}.`,
+          href,
+        });
+      }
     }
 
     const consumption = profitability.hoursConsumption;
@@ -105,6 +110,7 @@ export function buildAlerts({
 
     // Risco pela projeção: hoje está ok, mas o ritmo atual derruba a margem
     if (
+      canSeeCosts &&
       projection &&
       profitability.status !== "critico" &&
       projection.projectedStatus === "critico" &&

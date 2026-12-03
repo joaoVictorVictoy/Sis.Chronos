@@ -30,8 +30,25 @@ export function DashboardViewTabs({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const urlKey = `${searchParams.get("aba") ?? ""}|${searchParams.get("cliente") ?? ""}`;
+  const [lastUrlKey, setLastUrlKey] = useState(urlKey);
   const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
-  const [selectedClientId] = useState<string | undefined>(initialClientId);
+  const [selectedClientId, setSelectedClientId] = useState<string | undefined>(initialClientId);
+
+  if (urlKey !== lastUrlKey) {
+    setLastUrlKey(urlKey);
+    const nextAba = searchParams.get("aba");
+    const nextTab: DashboardTab =
+      nextAba === "cliente" || nextAba === "horas-cliente"
+        ? "horas-cliente"
+        : nextAba === "equipe"
+          ? "equipe"
+          : nextAba === "churn" && canSeeCosts
+            ? "churn"
+            : "rentabilidade";
+    setActiveTab(nextTab);
+    setSelectedClientId(searchParams.get("cliente") ?? undefined);
+  }
 
   const handleTabChange = useCallback(
     (tab: DashboardTab) => {
@@ -133,6 +150,7 @@ export function DashboardViewTabs({
 
       <div className={activeTab === "horas-cliente" ? "grid gap-6" : "hidden"}>
         <ClientHoursView
+          key={selectedClientId ?? "default"}
           report={clientHoursReport}
           canSeeCosts={canSeeCosts}
           initialClientId={selectedClientId}

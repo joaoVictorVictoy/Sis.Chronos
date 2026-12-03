@@ -4,6 +4,7 @@ import { InfoTooltip } from "@/components/info-tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllPages } from "@/lib/server/metrics";
 import { formatHours } from "@/lib/format";
 import type { Tables } from "@/lib/database.types";
 import { ApprovalList } from "./approval-list";
@@ -15,6 +16,7 @@ export const metadata = { title: "Aprovações | Apontamento" };
 export type PendingEntry = Tables<"time_entries"> & {
   employees: Pick<Tables<"employees">, "id" | "full_name"> | null;
   activities: Pick<Tables<"activities">, "id" | "name"> | null;
+  clients: Pick<Tables<"clients">, "legal_name" | "trade_name"> | null;
   contracts: (Pick<Tables<"contracts">, "id" | "name"> & {
     clients: Pick<Tables<"clients">, "legal_name" | "trade_name"> | null;
   }) | null;
@@ -24,23 +26,29 @@ export default async function ApprovalsPage() {
   await requireRole(["admin", "gestor"]);
   const supabase = await createClient();
 
-  const [{ data: pendingData }, { data: deletionData }] = await Promise.all([
-    supabase
-      .from("time_entries")
-      .select(
-        "*, employees(id, full_name), activities(id, name), contracts(id, name, clients(legal_name, trade_name))",
-      )
-      .eq("status", "pendente")
-      .order("entry_date", { ascending: false })
-      .limit(300),
-    supabase
-      .from("time_entries")
-      .select(
-        "*, employees(id, full_name), activities(id, name), contracts(id, name, clients(legal_name, trade_name))",
-      )
-      .not("deletion_requested_at", "is", null)
-      .order("deletion_requested_at", { ascending: false })
-      .limit(300),
+  const [pendingData, deletionData] = await Promise.all([
+    fetchAllPages((from, to) =>
+      supabase
+        .from("time_entries")
+        .select(
+          "*, employees(id, full_name), activities(id, name), clients(legal_name, trade_name), contracts(id, name, clients(legal_name, trade_name))",
+        )
+        .eq("status", "pendente")
+        .order("entry_date", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("time_entries")
+        .select(
+          "*, employees(id, full_name), activities(id, name), clients(legal_name, trade_name), contracts(id, name, clients(legal_name, trade_name))",
+        )
+        .not("deletion_requested_at", "is", null)
+        .order("deletion_requested_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
   ]);
 
   const entries = (pendingData ?? []) as unknown as PendingEntry[];

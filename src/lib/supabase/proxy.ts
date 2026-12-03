@@ -3,7 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/database.types";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/cadastro", "/esqueci-senha", "/auth", "/redefinir-senha"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/cadastro",
+  "/esqueci-senha",
+  "/auth",
+  "/redefinir-senha",
+  "/super-admin/login",
+];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -43,18 +50,26 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
   if (!user && !isPublic(pathname)) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname)}`;
+    url.pathname = pathname.startsWith("/super-admin") ? "/super-admin/login" : "/login";
+    const fullTarget = `${pathname}${search}`;
+    url.search = pathname === "/" || pathname.startsWith("/super-admin") ? "" : `?next=${encodeURIComponent(fullTarget)}`;
     return NextResponse.redirect(url);
   }
 
   if (user && (pathname === "/login" || pathname === "/cadastro")) {
     const url = request.nextUrl.clone();
     url.pathname = "/inicio";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  if (user && pathname === "/super-admin/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/super-admin";
     url.search = "";
     return NextResponse.redirect(url);
   }

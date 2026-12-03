@@ -52,16 +52,18 @@ export async function inviteMemberAction(_prev: ActionState, formData: FormData)
 
   revalidatePath("/configuracoes/usuarios");
 
-  // Tenta o e-mail automático, mas nunca depende dele: o envio nativo do
-  // Supabase é limitado a poucas mensagens por hora e costuma falhar em
-  // produção. O link copiável abaixo é o caminho garantido.
-  let emailEnviado = false;
+  // Tenta o e-mail automático primeiro; só gera link manual se o envio falhar
+  // (evitando que generateLink invalide o token do e-mail recém-enviado).
   try {
     const admin = createAdminClient();
     const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(parsed.data.email);
-    emailEnviado = !inviteError;
+    if (!inviteError) {
+      return {
+        success: `Convite enviado por e-mail para ${parsed.data.email}. Se o e-mail não chegar, clique em "Gerar link" na lista abaixo.`,
+      };
+    }
   } catch {
-    emailEnviado = false;
+    // Segue para gerar o link manual abaixo
   }
 
   const origin = await getOrigin();
@@ -69,16 +71,12 @@ export async function inviteMemberAction(_prev: ActionState, formData: FormData)
 
   if ("error" in gerado) {
     return {
-      success: emailEnviado
-        ? `Convite enviado por e-mail para ${parsed.data.email}.`
-        : `Convite registrado para ${parsed.data.email}, mas não foi possível enviar o e-mail nem gerar o link (${gerado.error}).`,
+      success: `Convite registrado para ${parsed.data.email}, mas não foi possível enviar o e-mail nem gerar o link (${gerado.error}).`,
     };
   }
 
   return {
-    success: emailEnviado
-      ? `Convite enviado para ${parsed.data.email}. Se o e-mail não chegar, use o link abaixo.`
-      : `Convite criado para ${parsed.data.email}. O e-mail automático não saiu — envie o link abaixo.`,
+    success: `Convite criado para ${parsed.data.email}. Envie o link direto abaixo:`,
     link: gerado.link,
   };
 }

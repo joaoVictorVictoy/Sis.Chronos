@@ -87,12 +87,17 @@ export async function buildDataset(
   const supabase = await createClient();
 
   if (dataset === "rentabilidade") {
+    const { profile } = await requireRole(["admin", "gestor"]);
+    if (profile.role !== "admin" && !profile.can_view_costs) {
+      throw new Error("Sem permissão para visualizar custos e rentabilidade.");
+    }
     const report = await getProfitabilityReport(period);
     return rentabilidade(report.contracts, period) as unknown as Dataset<never>;
   }
 
   if (dataset === "equipe") {
-    await requireRole(["admin", "gestor"]);
+    const { profile } = await requireRole(["admin", "gestor"]);
+    const canSeeCost = profile.role === "admin" || profile.can_view_costs;
     const employees = await getEmployeeMetrics(period);
     type EmployeeRow = (typeof employees)[number];
     const ds: Dataset<EmployeeRow> = {
@@ -115,7 +120,9 @@ export async function buildDataset(
           type: "percent",
           value: (e) => (Number(e.hours) > 0 ? Number(e.billable_hours) / Number(e.hours) : null),
         },
-        { header: "Custo das horas", type: "currency", value: (e) => Number(e.labor_cost) },
+        ...(canSeeCost
+          ? [{ header: "Custo das horas", type: "currency" as const, value: (e: EmployeeRow) => Number(e.labor_cost) }]
+          : []),
         { header: "Lançamentos", type: "number", value: (e) => Number(e.entries_count) },
         {
           header: "Último apontamento",
@@ -128,14 +135,25 @@ export async function buildDataset(
   }
 
   if (dataset === "gastos") {
-    await requireRole(["admin", "gestor"]);
-    const { data } = await supabase
-      .from("contract_expenses")
-      .select("*, contracts(name, clients(legal_name, trade_name))")
-      .lte("expense_date", period.to)
-      .order("expense_date", { ascending: false });
+    const { profile } = await requireRole(["admin", "gestor"]);
+    if (profile.role !== "admin" && !profile.can_view_costs) {
+      throw new Error("Sem permissão para visualizar gastos de contratos.");
+    }
+    const rawExpenses = await fetchAllPages((from, to) =>
+      supabase
+        .from("contract_expenses")
+        .select("*, contracts(name, clients(legal_name, trade_name))")
+        .lte("expense_date", period.to)
+        .order("expense_date", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
 
-    const rows = (data ?? []) as unknown as ExpenseExportRow[];
+    const rows = (rawExpenses as unknown as ExpenseExportRow[]).filter((e) =>
+      e.recurrence === "pontual"
+        ? e.expense_date >= period.from
+        : !e.end_date || e.end_date >= period.from,
+    );
 
     const ds: Dataset<ExpenseExportRow> = {
       filename: `gastos-extras-${period.from}-a-${period.to}`,
@@ -162,23 +180,31 @@ export async function buildDataset(
 
   // apontamentos
   const { profile, employeeId } = await requireContext();
-  const scope = options.scope ?? (profile.role === "colaborador" ? "meus" : "todos");
+  const scope = profile.role === "colaborador" ? "meus" : (options.scope ?? "todos");
+  const isValidUuid = (v?: string) =>
+    typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  const safeClientId =
+    options.clientId === "sem-cliente"
+      ? "sem-cliente"
+      : isValidUuid(options.clientId)
+      ? options.clientId
+      : undefined;
 
   let clientNameTitle = "";
   let clientContractIds: string[] = [];
-  if (options.clientId === "sem-cliente") {
+  if (safeClientId === "sem-cliente") {
     clientNameTitle = " — Atividades Internas / Sem Cliente";
-  } else if (options.clientId) {
+  } else if (safeClientId) {
     const [{ data: clientInfo }, { data: clientContracts }] = await Promise.all([
       supabase
         .from("clients")
         .select("trade_name, legal_name")
-        .eq("id", options.clientId)
+        .eq("id", safeClientId)
         .maybeSingle(),
       supabase
         .from("contracts")
         .select("id")
-        .eq("client_id", options.clientId),
+        .eq("client_id", safeClientId),
     ]);
     if (clientInfo) {
       clientNameTitle = ` — ${clientInfo.trade_name || clientInfo.legal_name}`;
@@ -186,30 +212,33 @@ export async function buildDataset(
     clientContractIds = (clientContracts ?? []).map((c) => c.id);
   }
 
-  const data = await fetchAllPages((from, to) => {
-    let pageQuery = supabase
-      .from("time_entries")
-      .select(
-        "entry_date, minutes, billable, status, description, cost_amount, employees(full_name), activities(name), clients(legal_name, trade_name), contracts(name, clients(legal_name, trade_name))",
-      )
-      .gte("entry_date", period.from)
-      .lte("entry_date", period.to)
-      .order("entry_date", { ascending: false })
-      .order("id", { ascending: true })
-      .range(from, to);
+  const data =
+    scope === "meus" && !employeeId
+      ? []
+      : await fetchAllPages((from, to) => {
+          let pageQuery = supabase
+            .from("time_entries")
+            .select(
+              "entry_date, minutes, billable, status, description, cost_amount, employees(full_name), activities(name), clients(legal_name, trade_name), contracts(name, clients(legal_name, trade_name))",
+            )
+            .gte("entry_date", period.from)
+            .lte("entry_date", period.to)
+            .order("entry_date", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, to);
 
-    if (scope === "meus" && employeeId) pageQuery = pageQuery.eq("employee_id", employeeId);
-    if (options.clientId === "sem-cliente") {
-      pageQuery = pageQuery.is("client_id", null).is("contract_id", null);
-    } else if (options.clientId) {
-      if (clientContractIds.length > 0) {
-        pageQuery = pageQuery.or(`client_id.eq.${options.clientId},contract_id.in.(${clientContractIds.join(",")})`);
-      } else {
-        pageQuery = pageQuery.eq("client_id", options.clientId);
-      }
-    }
-    return pageQuery;
-  });
+          if (scope === "meus" && employeeId) pageQuery = pageQuery.eq("employee_id", employeeId);
+          if (safeClientId === "sem-cliente") {
+            pageQuery = pageQuery.is("client_id", null).is("contract_id", null);
+          } else if (safeClientId) {
+            if (clientContractIds.length > 0) {
+              pageQuery = pageQuery.or(`client_id.eq.${safeClientId},contract_id.in.(${clientContractIds.join(",")})`);
+            } else {
+              pageQuery = pageQuery.eq("client_id", safeClientId);
+            }
+          }
+          return pageQuery;
+        });
   const rows = data as unknown as TimeEntryRow[];
   const canSeeCost = profile.role === "admin" || profile.can_view_costs;
 

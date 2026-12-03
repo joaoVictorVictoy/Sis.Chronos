@@ -116,10 +116,11 @@ export async function getEmployeeMetrics(period: Period) {
     }
   }
 
+  const totalBizDays = businessDaysBetween(period.from, period.to);
   return activeEmployees.map((emp) => {
     const leaveSet = leavesByEmployee.get(emp.employee_id);
     if (!leaveSet || leaveSet.size === 0) return emp;
-    const dailyTarget = Number(emp.available_hours) > 0 ? Number(emp.available_hours) / 21 : 0;
+    const dailyTarget = Number(emp.available_hours) > 0 && totalBizDays > 0 ? Number(emp.available_hours) / totalBizDays : 0;
     const leaveHours = Math.round(leaveSet.size * dailyTarget * 10) / 10;
     const adjustedAvailable = Math.max(0, Math.round((Number(emp.available_hours) - leaveHours) * 10) / 10);
     return {

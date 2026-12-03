@@ -14,11 +14,9 @@ import {
 import { CreateTenantDialog } from "./create-tenant-dialog";
 import { BroadcastDialog } from "./broadcast-dialog";
 import { PlatformSettingsDialog } from "./platform-settings-dialog";
-import { AuditLogsDialog } from "./audit-logs-dialog";
 import { SuperAdminsVaultTrigger } from "./super-admins-vault-dialog";
 import type { SuperAdminMember } from "./actions";
 import { getPlatformSettings } from "./platform-settings";
-import { getAuditLogs } from "./audit";
 
 export const metadata = { title: "Administração Geral | Apontamento" };
 
@@ -245,10 +243,9 @@ export default async function SuperAdminPage() {
     announcement = null;
   }
 
-  // 6. Carrega configurações, logs de auditoria e lista de Super Admins
-  const [platformSettings, auditLogs, { data: superAdminsRows }] = await Promise.all([
+  // 6. Carrega configurações e lista de Super Admins
+  const [platformSettings, { data: superAdminsRows }] = await Promise.all([
     getPlatformSettings(),
-    getAuditLogs(),
     admin.from("super_admins").select("id, email, created_at").order("created_at", { ascending: true }),
   ]);
 
@@ -306,7 +303,6 @@ export default async function SuperAdminPage() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <AuditLogsDialog logs={auditLogs} />
           <PlatformSettingsDialog initialSettings={platformSettings} />
           <BroadcastDialog initialAnnouncement={announcement} />
           <CreateTenantDialog />

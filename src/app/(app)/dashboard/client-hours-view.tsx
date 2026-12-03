@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowUpDownIcon,
   BriefcaseIcon,
@@ -180,15 +180,20 @@ export function ClientHoursView({
   const [individualAreaActivityEmployees, setIndividualAreaActivityEmployees] = useState<Record<string, boolean>>({});
   const [isExtratoOpen, setIsExtratoOpen] = useState(false);
 
-  // Sempre que selecionar outro cliente, manter áreas e colaboradores recolhidos/ocultos por padrão
-  useEffect(() => {
+  const selectClient = (nextId: string) => {
+    setSelectedClientId(nextId);
+    setEmployeeFilter("todos");
+    setAreaFilter("todas");
+    setActivityFilter("todas");
+    setBillableFilter("todos");
+    setSearch("");
     setExpandedAreas({});
     setExpandedEmployees({});
     setExpandedActivities({});
     setExpandedEmpClients({});
     setExpandedEmpAreas({});
     setExpandedAreaClients({});
-  }, [selectedClientId]);
+  };
 
   const renderCompanySortControl = () =>
     selectedClientId === ALL_CLIENTS_ID ? (
@@ -1039,10 +1044,7 @@ export function ClientHoursView({
               <select
                 id="client-select"
                 value={selectedClientId}
-                onChange={(e) => {
-                  setSelectedClientId(e.target.value);
-                  resetFilters();
-                }}
+                onChange={(e) => selectClient(e.target.value)}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-colors focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring font-medium"
               >
                 <option value={ALL_CLIENTS_ID}>
@@ -1063,10 +1065,7 @@ export function ClientHoursView({
               <span className="text-xs text-muted-foreground">Atalhos:</span>
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedClientId(ALL_CLIENTS_ID);
-                  resetFilters();
-                }}
+                onClick={() => selectClient(ALL_CLIENTS_ID)}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
                   selectedClientId === ALL_CLIENTS_ID
                     ? "bg-primary text-primary-foreground shadow-xs font-semibold"
@@ -1080,10 +1079,7 @@ export function ClientHoursView({
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => {
-                    setSelectedClientId(c.id);
-                    resetFilters();
-                  }}
+                  onClick={() => selectClient(c.id)}
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
                     selectedClientId === c.id
                       ? "bg-primary text-primary-foreground shadow-xs"

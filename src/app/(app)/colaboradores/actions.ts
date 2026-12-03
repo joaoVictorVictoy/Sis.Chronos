@@ -40,11 +40,47 @@ export async function createEmployeeAction(_prev: ActionState, formData: FormDat
 }
 
 export async function updateEmployeeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireRole(["admin", "gestor"]);
+  const { profile, tenant } = await requireRole(["admin", "gestor"]);
   const parsed = parseForm(employeeSchema.extend({ id: z.uuid() }), formData);
   if (!parsed.ok) return parsed.state;
 
   const supabase = await createClient();
+
+  if (!parsed.data.active) {
+    const { data: targetEmp } = await supabase
+      .from("employees")
+      .select("profile_id")
+      .eq("id", parsed.data.id)
+      .maybeSingle();
+
+    if (targetEmp?.profile_id) {
+      if (targetEmp.profile_id === profile.id) {
+        return { error: "Você não pode desativar o seu próprio cadastro." };
+      }
+      const { data: targetProfile } = await supabase
+        .from("profiles")
+        .select("role, active")
+        .eq("id", targetEmp.profile_id)
+        .maybeSingle();
+      if (targetProfile) {
+        if (profile.role !== "admin" && targetProfile.role === "admin") {
+          return { error: "Apenas administradores podem desativar outro administrador." };
+        }
+        if (targetProfile.role === "admin" && targetProfile.active) {
+          const { count: adminCount } = await supabase
+            .from("profiles")
+            .select("id", { count: "exact", head: true })
+            .eq("tenant_id", tenant.id)
+            .eq("role", "admin")
+            .eq("active", true);
+          if ((adminCount ?? 0) <= 1) {
+            return { error: "Não é possível desativar o único administrador ativo da empresa." };
+          }
+        }
+      }
+    }
+  }
+
   const { data: employee, error } = await supabase
     .from("employees")
     .update({
@@ -53,6 +89,7 @@ export async function updateEmployeeAction(_prev: ActionState, formData: FormDat
       job_title: parsed.data.jobTitle,
       monthly_hours: parsed.data.monthlyHours,
       active: parsed.data.active,
+      is_active: parsed.data.active,
     })
     .eq("id", parsed.data.id)
     .select("profile_id")
@@ -75,6 +112,7 @@ export async function updateEmployeeAction(_prev: ActionState, formData: FormDat
       .from("profiles")
       .update({
         full_name: parsed.data.fullName,
+        active: parsed.data.active,
       })
       .eq("id", employee.profile_id);
   }
@@ -288,14 +326,18 @@ export async function grantAccessAction(_prev: ActionState, formData: FormData):
 
   revalidatePath(`/colaboradores/${parsed.data.employeeId}`);
 
-  // O e-mail automático é só uma tentativa; o link copiável é o que garante.
-  let emailEnviado = false;
+  // Tenta o e-mail automático primeiro; só gera link manual se o envio falhar
+  // (evitando que generateLink invalide o token do e-mail recém-enviado).
   try {
     const admin = createAdminClient();
     const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(parsed.data.email);
-    emailEnviado = !inviteError;
+    if (!inviteError) {
+      return {
+        success: `Convite enviado por e-mail para ${parsed.data.email}. Se não chegar, use "Gerar link" na tela de usuários.`,
+      };
+    }
   } catch {
-    emailEnviado = false;
+    // Segue para o link copiável abaixo
   }
 
   const origin = await getOrigin();
@@ -303,22 +345,18 @@ export async function grantAccessAction(_prev: ActionState, formData: FormData):
 
   if ("error" in gerado) {
     return {
-      success: emailEnviado
-        ? `Convite enviado para ${parsed.data.email}.`
-        : `Convite registrado, mas não foi possível enviar o e-mail nem gerar o link (${gerado.error}).`,
+      success: `Convite registrado, mas não foi possível enviar o e-mail nem gerar o link (${gerado.error}).`,
     };
   }
 
   return {
-    success: emailEnviado
-      ? `Convite enviado para ${parsed.data.email}. Se o e-mail não chegar, use o link abaixo.`
-      : `Convite criado para ${parsed.data.email}. O e-mail automático não saiu — envie o link abaixo.`,
+    success: `Convite criado para ${parsed.data.email}. Envie o link de acesso direto abaixo:`,
     link: gerado.link,
   };
 }
 
 export async function toggleEmployeeActiveAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireRole(["admin", "gestor"]);
+  const { tenant, profile } = await requireRole(["admin", "gestor"]);
   const parsed = parseForm(
     z.object({
       id: z.uuid(),
@@ -329,6 +367,50 @@ export async function toggleEmployeeActiveAction(_prev: ActionState, formData: F
   if (!parsed.ok) return parsed.state;
 
   const supabase = await createClient();
+
+  const { data: currentEmp } = await supabase
+    .from("employees")
+    .select("profile_id, full_name")
+    .eq("id", parsed.data.id)
+    .eq("tenant_id", tenant.id)
+    .maybeSingle();
+
+  if (!currentEmp) {
+    return { error: "Colaborador não encontrado." };
+  }
+
+  if (currentEmp.profile_id) {
+    if (!parsed.data.active && currentEmp.profile_id === profile.id) {
+      return { error: "Você não pode desativar o seu próprio cadastro." };
+    }
+
+    const { data: targetProfile } = await supabase
+      .from("profiles")
+      .select("role, active")
+      .eq("id", currentEmp.profile_id)
+      .eq("tenant_id", tenant.id)
+      .maybeSingle();
+
+    if (targetProfile) {
+      if (profile.role !== "admin" && targetProfile.role === "admin") {
+        return { error: "Apenas administradores podem alterar o status de outro administrador." };
+      }
+
+      if (!parsed.data.active && targetProfile.role === "admin" && targetProfile.active) {
+        const { count: adminCount } = await supabase
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("tenant_id", tenant.id)
+          .eq("role", "admin")
+          .eq("active", true);
+
+        if ((adminCount ?? 0) <= 1) {
+          return { error: "Não é possível desativar o único administrador ativo da empresa." };
+        }
+      }
+    }
+  }
+
   const { data: employee, error } = await supabase
     .from("employees")
     .update({ active: parsed.data.active, is_active: parsed.data.active })
@@ -338,9 +420,16 @@ export async function toggleEmployeeActiveAction(_prev: ActionState, formData: F
 
   if (error) return { error: translateError(error) };
 
-  // Se o colaborador possui login vinculado, sincroniza a suspensão com o profile
+  // Sincroniza o bloqueio/desbloqueio no profile usando adminClient (funciona para gestor e admin)
   if (employee?.profile_id) {
-    await supabase.from("profiles").update({ active: parsed.data.active }).eq("id", employee.profile_id);
+    let adminClient;
+    try {
+      adminClient = createAdminClient();
+    } catch {
+      adminClient = null;
+    }
+    const client = adminClient ?? supabase;
+    await client.from("profiles").update({ active: parsed.data.active }).eq("id", employee.profile_id);
   }
 
   revalidatePath("/colaboradores");

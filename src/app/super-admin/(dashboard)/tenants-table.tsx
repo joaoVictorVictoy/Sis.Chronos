@@ -384,8 +384,8 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
         t.healthStatus === "engaged"
           ? "Engajada"
           : t.healthStatus === "low_activity"
-          ? "Baixo Uso"
-          : "Sem Uso";
+            ? "Baixo Uso"
+            : "Sem Uso";
       return [
         `"${t.name.replace(/"/g, '""')}"`,
         `"${t.cnpj ?? ""}"`,
@@ -652,8 +652,8 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
                             isSuspended
                               ? "destructive"
                               : subInfo.isActive
-                              ? "default"
-                              : "secondary"
+                                ? "default"
+                                : "secondary"
                           }
                           className="capitalize text-xs font-medium"
                         >
@@ -670,28 +670,26 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
                         >
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`inline-block size-2 rounded-full ${
-                                t.healthStatus === "engaged"
-                                  ? "bg-emerald-500"
-                                  : t.healthStatus === "low_activity"
+                              className={`inline-block size-2 rounded-full ${t.healthStatus === "engaged"
+                                ? "bg-emerald-500"
+                                : t.healthStatus === "low_activity"
                                   ? "bg-amber-500"
                                   : "bg-destructive"
-                              }`}
+                                }`}
                             />
                             <span
-                              className={`text-xs font-medium group-hover:underline ${
-                                t.healthStatus === "engaged"
-                                  ? "text-emerald-700 dark:text-emerald-400"
-                                  : t.healthStatus === "low_activity"
+                              className={`text-xs font-medium group-hover:underline ${t.healthStatus === "engaged"
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : t.healthStatus === "low_activity"
                                   ? "text-amber-700 dark:text-amber-400"
                                   : "text-destructive"
-                              }`}
+                                }`}
                             >
                               {t.healthStatus === "engaged"
                                 ? "Engajada"
                                 : t.healthStatus === "low_activity"
-                                ? "Baixo Uso"
-                                : "Sem Uso"}
+                                  ? "Baixo Uso"
+                                  : "Sem Uso"}
                             </span>
                           </div>
                           <p className="text-[11px] text-muted-foreground">
@@ -742,13 +740,12 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
                       <td className="p-3.5 whitespace-nowrap text-xs">
                         {subInfo.formattedExpiration ? (
                           <div
-                            className={`flex items-center gap-1.5 ${
-                              isExpiringSoon
-                                ? "font-semibold text-amber-600 dark:text-amber-400"
-                                : isSuspended
+                            className={`flex items-center gap-1.5 ${isExpiringSoon
+                              ? "font-semibold text-amber-600 dark:text-amber-400"
+                              : isSuspended
                                 ? "text-destructive"
                                 : "text-muted-foreground"
-                            }`}
+                              }`}
                           >
                             {isExpiringSoon ? (
                               <AlertTriangleIcon className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -786,13 +783,12 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
                             <>
                               <div className="h-1.5 w-24 rounded-full bg-muted overflow-hidden">
                                 <div
-                                  className={`h-full transition-all ${
-                                    isAtLimit
-                                      ? "bg-destructive"
-                                      : isNearLimit
+                                  className={`h-full transition-all ${isAtLimit
+                                    ? "bg-destructive"
+                                    : isNearLimit
                                       ? "bg-amber-500"
                                       : "bg-primary"
-                                  }`}
+                                    }`}
                                   style={{ width: `${usagePct}%` }}
                                 />
                               </div>
@@ -1036,7 +1032,6 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Lista de Usuários da Empresa */}
       {viewUsersTenant && (
         <TenantUsersDialog
-          key={viewUsersTenant.id}
           tenant={viewUsersTenant}
           onClose={() => setViewUsersTenant(null)}
           onGenerateAccessLink={(email) =>
@@ -1048,7 +1043,6 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Visão 360° e Saúde da Empresa */}
       {healthTenant && (
         <TenantHealthDialog
-          key={healthTenant.id}
           tenant={healthTenant}
           onClose={() => setHealthTenant(null)}
           onImpersonate={() => handleImpersonate(healthTenant)}
@@ -1504,13 +1498,12 @@ function TenantHealthDialog({
           <div className="space-y-4 pt-2">
             {/* Status de Saúde da Conta */}
             <div
-              className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-                health.status === "engaged"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                  : health.status === "low_activity"
+              className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${health.status === "engaged"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                : health.status === "low_activity"
                   ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300"
                   : "bg-destructive/10 border-destructive/30 text-destructive"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5">
                 <ActivityIcon className="size-5 shrink-0" />
@@ -1519,15 +1512,15 @@ function TenantHealthDialog({
                     {health.status === "engaged"
                       ? "Conta Ativa e Engajada"
                       : health.status === "low_activity"
-                      ? "Atenção: Baixo Engajamento"
-                      : "Alerta: Conta Inativa / Sem Uso"}
+                        ? "Atenção: Baixo Engajamento"
+                        : "Alerta: Conta Inativa / Sem Uso"}
                   </p>
                   <p className="text-xs opacity-85">
                     {health.status === "engaged"
                       ? "Empresa registrando apontamentos regularmente nos últimos 7 dias."
                       : health.status === "low_activity"
-                      ? "Mais de 7 dias sem novos lançamentos de horas registrados."
-                      : "Nenhum apontamento nos últimos 30 dias. Risco iminente de churn."}
+                        ? "Mais de 7 dias sem novos lançamentos de horas registrados."
+                        : "Nenhum apontamento nos últimos 30 dias. Risco iminente de churn."}
                   </p>
                 </div>
               </div>
@@ -1652,8 +1645,8 @@ function ConfirmToggleStatusDialog({
             {pending
               ? "Processando..."
               : isSuspended
-              ? "Confirmar Reativação"
-              : "Confirmar Suspensão"}
+                ? "Confirmar Reativação"
+                : "Confirmar Suspensão"}
           </Button>
         </div>
       </DialogContent>
@@ -1719,7 +1712,9 @@ function ConfirmRenewDialog({
     ? new Date(tenant.current_period_end).getTime()
     : 0;
   const baseMs = Math.max(nowMs, Number.isFinite(currentEndMs) ? currentEndMs : 0);
-  const previewDate = new Date(baseMs + days * 86400000).toLocaleDateString("pt-BR");
+  const previewDate = new Date(baseMs + days * 86400000).toLocaleDateString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+  });
 
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
@@ -1956,12 +1951,10 @@ function WhatsAppReminderDialog({
 
   const formattedMsg =
     `Olá, equipe ${tenant.name}!\n\n` +
-    `Aqui é do suporte Sis.Chronos. Lembramos que a mensalidade do seu plano ${
-      tenant.plan_tier?.toUpperCase() || "PRO"
-    } ${
-      subInfo.formattedExpiration
-        ? `está com vencimento previsto para ${subInfo.formattedExpiration}.`
-        : "está disponível para renovação."
+    `Aqui é do suporte Sis.Chronos. Lembramos que a mensalidade do seu plano ${tenant.plan_tier?.toUpperCase() || "PRO"
+    } ${subInfo.formattedExpiration
+      ? `está com vencimento previsto para ${subInfo.formattedExpiration}.`
+      : "está disponível para renovação."
     }\n\n` +
     `Podemos enviar a chave Pix para renovação da assinatura da sua empresa?`;
 
@@ -2077,7 +2070,9 @@ function EditTenantDialog({
   const [state, formAction] = useActionState(updateTenantSubscriptionAction, initialActionState);
 
   const defaultDate = tenant.current_period_end
-    ? new Date(tenant.current_period_end).toISOString().split("T")[0]
+    ? new Date(tenant.current_period_end).toLocaleDateString("sv-SE", {
+        timeZone: "America/Sao_Paulo",
+      })
     : "";
 
   const customMrr = extractCustomMrr(tenant.manual_notes);

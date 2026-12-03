@@ -203,8 +203,8 @@ export function TeamOperationalView({
                                 member.utilizationPct >= 1.05
                                   ? "bg-amber-500"
                                   : member.utilizationPct >= 0.75
-                                  ? "bg-emerald-500"
-                                  : "bg-primary",
+                                    ? "bg-emerald-500"
+                                    : "bg-primary",
                               )}
                               style={{ width: `${Math.min(100, Math.round(member.utilizationPct * 100))}%` }}
                             />
@@ -270,7 +270,7 @@ export function TeamOperationalView({
                                 <TableHead>Área</TableHead>
                                 <TableHead>Atividade</TableHead>
                                 <TableHead className="text-right">Horas</TableHead>
-                                <TableHead className="text-right">Custo</TableHead>
+                                {canSeeCosts ? <TableHead className="text-right">Custo</TableHead> : null}
                                 <TableHead className="text-center w-24">Status</TableHead>
                               </TableRow>
                             </TableHeader>
@@ -297,17 +297,19 @@ export function TeamOperationalView({
                                   <TableCell className="text-right font-semibold tabular-nums">
                                     {formatHours(entry.hours)}
                                   </TableCell>
-                                  <TableCell className="text-right tabular-nums text-foreground">
-                                    {formatCurrency(entry.cost)}
-                                  </TableCell>
+                                  {canSeeCosts ? (
+                                    <TableCell className="text-right tabular-nums text-foreground">
+                                      {formatCurrency(entry.cost)}
+                                    </TableCell>
+                                  ) : null}
                                   <TableCell className="text-center">
                                     <Badge
                                       variant={
                                         entry.status === "aprovado"
                                           ? "default"
                                           : entry.status === "rejeitado"
-                                          ? "destructive"
-                                          : "secondary"
+                                            ? "destructive"
+                                            : "secondary"
                                       }
                                       className="text-[10px] capitalize"
                                     >

@@ -19,9 +19,11 @@ export type CreateActivityState = ActionState & {
 };
 
 export async function createActivityAction(_prev: CreateActivityState, formData: FormData): Promise<CreateActivityState> {
-  const { tenant } = await requireRole(["admin", "gestor", "colaborador"]);
+  const { tenant, profile } = await requireRole(["admin", "gestor", "colaborador"]);
   const parsed = parseForm(activitySchema, formData);
   if (!parsed.ok) return parsed.state;
+
+  const billable = profile.role === "colaborador" ? Boolean(parsed.data.clientId) : parsed.data.billable;
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -31,7 +33,7 @@ export async function createActivityAction(_prev: CreateActivityState, formData:
       name: parsed.data.name,
       area_id: parsed.data.areaId,
       client_id: parsed.data.clientId ?? null,
-      billable: parsed.data.billable,
+      billable,
       active: true,
     })
     .select("id, name, area_id, client_id, billable")

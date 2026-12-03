@@ -7,29 +7,29 @@ import { requireSuperAdmin } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseForm, type ActionState } from "@/lib/actions";
 import { translateError } from "@/lib/auth/errors";
-import { emailDomain } from "@/lib/email-domain";
+import { emailDomain, isPublicEmailDomain } from "@/lib/email-domain";
 import { createAccessLink } from "@/lib/server/access-link";
 import { getOrigin } from "@/lib/server/origin";
 import {
   superAdminCreateTenantSchema,
   superAdminUpdateTenantSchema,
 } from "@/lib/validation/schemas";
-import { logAuditEvent } from "./audit";
 import { savePlatformSettings } from "./platform-settings";
 import { setCustomMrrInNotes } from "@/lib/subscription/mrr";
 
+/** Data simples (YYYY-MM-DD) vira fim do dia em Brasília; outros formatos passam intactos. */
+function endOfDayBrt<T extends string | null | undefined>(value: T): T | string {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return `${value}T23:59:59-03:00`;
+  }
+  return value;
+}
+
 export async function toggleTenantStatusAction(tenantId: string, currentStatus: string) {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const admin = createAdminClient();
 
   const nextStatus = currentStatus === "suspended" ? "manual_active" : "suspended";
-
-  // Busca nome para o log
-  const { data: tenant } = await admin
-    .from("tenants")
-    .select("name")
-    .eq("id", tenantId)
-    .single();
 
   const { error } = await admin
     .from("tenants")
@@ -40,27 +40,13 @@ export async function toggleTenantStatusAction(tenantId: string, currentStatus: 
     throw new Error(translateError(error));
   }
 
-  await logAuditEvent({
-    action: nextStatus === "suspended" ? "Suspensão de Empresa" : "Reativação de Empresa",
-    tenantId,
-    tenantName: tenant?.name ?? "Empresa",
-    superAdminEmail: user.email!,
-    details: `Status alterado de ${currentStatus} para ${nextStatus}.`,
-  });
-
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");
 }
 
 export async function extendTrialAction(tenantId: string, daysToAdd: number) {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const admin = createAdminClient();
-
-  const { data: tenant } = await admin
-    .from("tenants")
-    .select("name")
-    .eq("id", tenantId)
-    .single();
 
   const newTrialEnd = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
 
@@ -76,20 +62,12 @@ export async function extendTrialAction(tenantId: string, daysToAdd: number) {
     throw new Error(translateError(error));
   }
 
-  await logAuditEvent({
-    action: "Prorrogação de Teste (Trial)",
-    tenantId,
-    tenantName: tenant?.name ?? "Empresa",
-    superAdminEmail: user.email!,
-    details: `Teste estendido por mais ${daysToAdd} dias (até ${new Date(newTrialEnd).toLocaleDateString("pt-BR")}).`,
-  });
-
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");
 }
 
 export async function renewSubscriptionAction(tenantId: string, daysToAdd: number) {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const admin = createAdminClient();
 
   if (!Number.isFinite(daysToAdd) || daysToAdd <= 0) {
@@ -98,7 +76,7 @@ export async function renewSubscriptionAction(tenantId: string, daysToAdd: numbe
 
   const { data: tenant, error: fetchErr } = await admin
     .from("tenants")
-    .select("name, current_period_end, subscription_status")
+    .select("current_period_end")
     .eq("id", tenantId)
     .single();
 
@@ -124,14 +102,6 @@ export async function renewSubscriptionAction(tenantId: string, daysToAdd: numbe
     throw new Error(translateError(error));
   }
 
-  await logAuditEvent({
-    action: `Renovação de Assinatura (+${daysToAdd} dias)`,
-    tenantId,
-    tenantName: tenant.name,
-    superAdminEmail: user.email!,
-    details: `Assinatura ativada/estendida por +${daysToAdd} dias (novo vencimento: ${new Date(newPeriodEnd).toLocaleDateString("pt-BR")}).`,
-  });
-
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");
 
@@ -141,14 +111,6 @@ export async function renewSubscriptionAction(tenantId: string, daysToAdd: numbe
 export async function deleteTenantAction(tenantId: string) {
   const { user } = await requireSuperAdmin();
   const admin = createAdminClient();
-
-  const { data: tenant } = await admin
-    .from("tenants")
-    .select("name")
-    .eq("id", tenantId)
-    .single();
-
-  const tenantName = tenant?.name ?? "Empresa";
 
   // 1. Busca perfis da empresa para limpar usuários do Auth se necessário
   const { data: profiles } = await admin
@@ -175,14 +137,6 @@ export async function deleteTenantAction(tenantId: string) {
     }
   }
 
-  await logAuditEvent({
-    action: "Exclusão Definitiva de Empresa",
-    tenantId,
-    tenantName,
-    superAdminEmail: user.email!,
-    details: `Empresa ${tenantName} e todos os seus registros foram excluídos permanentemente.`,
-  });
-
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");
 }
@@ -191,7 +145,7 @@ export async function updateTenantSubscriptionAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const parsed = parseForm(superAdminUpdateTenantSchema, formData);
   if (!parsed.ok) return parsed.state;
 
@@ -200,19 +154,13 @@ export async function updateTenantSubscriptionAction(
   // Se veio customMrr, atualiza dentro de manualNotes
   const finalNotes = setCustomMrrInNotes(parsed.data.manualNotes, parsed.data.customMrr);
 
-  const { data: tenant } = await admin
-    .from("tenants")
-    .select("name")
-    .eq("id", parsed.data.tenantId)
-    .single();
-
   const { error } = await admin
     .from("tenants")
     .update({
       subscription_status: parsed.data.subscriptionStatus,
       billing_mode: parsed.data.billingMode,
       plan_tier: parsed.data.planTier,
-      current_period_end: parsed.data.currentPeriodEnd,
+      current_period_end: endOfDayBrt(parsed.data.currentPeriodEnd),
       max_users: parsed.data.maxUsers,
       manual_notes: finalNotes,
     })
@@ -220,28 +168,14 @@ export async function updateTenantSubscriptionAction(
 
   if (error) return { error: translateError(error) };
 
-  await logAuditEvent({
-    action: "Atualização de Plano / Assinatura",
-    tenantId: parsed.data.tenantId,
-    tenantName: tenant?.name ?? "Empresa",
-    superAdminEmail: user.email!,
-    details: `Plano: ${parsed.data.planTier}, Status: ${parsed.data.subscriptionStatus}, Vagas: ${parsed.data.maxUsers ?? "Ilimitado"}, MRR Custom: ${parsed.data.customMrr ? `R$ ${parsed.data.customMrr}` : "Padrão"}`,
-  });
-
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");
   return { success: "Assinatura da empresa atualizada com sucesso." };
 }
 
 export async function updateTenantMaxUsersAction(tenantId: string, maxUsers: number | null) {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const admin = createAdminClient();
-
-  const { data: tenant } = await admin
-    .from("tenants")
-    .select("name")
-    .eq("id", tenantId)
-    .single();
 
   const { error } = await admin
     .from("tenants")
@@ -251,14 +185,6 @@ export async function updateTenantMaxUsersAction(tenantId: string, maxUsers: num
   if (error) {
     throw new Error(translateError(error));
   }
-
-  await logAuditEvent({
-    action: "Alteração de Limite de Vagas",
-    tenantId,
-    tenantName: tenant?.name ?? "Empresa",
-    superAdminEmail: user.email!,
-    details: maxUsers ? `Limite alterado para ${maxUsers} usuário(s).` : "Limite liberado (Ilimitado).",
-  });
 
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");
@@ -272,12 +198,13 @@ export async function createTenantByAdminAction(
   _prev: CreateTenantResultState,
   formData: FormData
 ): Promise<CreateTenantResultState> {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const parsed = parseForm(superAdminCreateTenantSchema, formData);
   if (!parsed.ok) return parsed.state;
 
   const admin = createAdminClient();
-  const domain = emailDomain(parsed.data.ownerEmail);
+  const rawDomain = emailDomain(parsed.data.ownerEmail);
+  const domain = rawDomain && !isPublicEmailDomain(rawDomain) ? rawDomain : null;
 
   const finalNotes = setCustomMrrInNotes(parsed.data.manualNotes, parsed.data.customMrr);
 
@@ -291,7 +218,7 @@ export async function createTenantByAdminAction(
       subscription_status: parsed.data.subscriptionStatus,
       billing_mode: "manual",
       plan_tier: parsed.data.planTier,
-      current_period_end: parsed.data.currentPeriodEnd,
+      current_period_end: endOfDayBrt(parsed.data.currentPeriodEnd),
       max_users: parsed.data.maxUsers,
       manual_notes: finalNotes,
     })
@@ -317,23 +244,9 @@ export async function createTenantByAdminAction(
     };
   }
 
-  // 3. Tenta enviar invite automático e gera o link direto
-  try {
-    await admin.auth.admin.inviteUserByEmail(parsed.data.ownerEmail);
-  } catch {
-    // Silencia se o envio nativo falhar, geramos o link de acesso abaixo
-  }
-
+  // 3. Gera o link direto de acesso (não envia e-mail nativo para não invalidar o link)
   const origin = await getOrigin();
   const accessResult = await createAccessLink(parsed.data.ownerEmail, origin);
-
-  await logAuditEvent({
-    action: "Criação de Nova Empresa",
-    tenantId: newTenant.id,
-    tenantName: parsed.data.companyName,
-    superAdminEmail: user.email!,
-    details: `Responsável: ${parsed.data.ownerName} (${parsed.data.ownerEmail}), Plano: ${parsed.data.planTier}`,
-  });
 
   revalidatePath("/super-admin");
 
@@ -351,21 +264,14 @@ export async function createTenantByAdminAction(
 
 export async function generateAdminAccessLinkAction(
   email: string,
-  tenantName?: string,
-  tenantId?: string
+  _tenantName?: string,
+  _tenantId?: string
 ): Promise<{ ok: true; link: string } | { ok: false; error: string }> {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const origin = await getOrigin();
   const accessResult = await createAccessLink(email, origin);
 
   if ("link" in accessResult) {
-    await logAuditEvent({
-      action: "Link Mágico de Acesso Gerado",
-      tenantId,
-      tenantName: tenantName || "Empresa",
-      superAdminEmail: user.email!,
-      details: `Link de login temporário gerado para ${email}`,
-    });
     return { ok: true, link: accessResult.link };
   }
 
@@ -458,7 +364,7 @@ export async function getTenantHealthAction(tenantId: string): Promise<TenantHea
 
   let status: "engaged" | "low_activity" | "inactive" = "inactive";
   if (lastEntryDate) {
-    const lastDate = new Date(lastEntryDate);
+    const lastDate = new Date(`${lastEntryDate.slice(0, 10)}T12:00:00Z`);
     const diffDays = Math.floor((Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
     if (diffDays <= 7) {
       status = "engaged";
@@ -485,7 +391,7 @@ export async function updatePlatformSettingsAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const supportWhatsapp = String(formData.get("supportWhatsapp") ?? "").trim();
   const supportEmail = String(formData.get("supportEmail") ?? "").trim();
   const defaultTrialDays = parseInt(String(formData.get("defaultTrialDays") ?? "14"), 10) || 14;
@@ -497,13 +403,6 @@ export async function updatePlatformSettingsAction(
     supportEmail,
     defaultTrialDays,
     allowPublicSignup,
-  });
-
-  await logAuditEvent({
-    action: "Configurações Globais Atualizadas",
-    tenantName: "Sistema Geral",
-    superAdminEmail: user.email!,
-    details: `WhatsApp: ${supportWhatsapp || "padrão"}, E-mail: ${supportEmail}, Trial Padrão: ${defaultTrialDays} dias`,
   });
 
   revalidatePath("/super-admin");
@@ -567,14 +466,6 @@ export async function impersonateTenantAction(tenantId: string) {
   );
   cookieStore.set("sa_impersonate_tenant_id", tenant.id, { path: "/", maxAge: 60 * 60 * 24 });
 
-  await logAuditEvent({
-    action: "Sessão de Suporte (Impersonate)",
-    tenantId: tenant.id,
-    tenantName: tenant.name,
-    superAdminEmail: user.email!,
-    details: `Super Admin acessou o ambiente de trabalho da empresa "${tenant.name}" no modo suporte.`,
-  });
-
   revalidatePath("/", "layout");
   redirect("/inicio");
 }
@@ -606,7 +497,7 @@ export async function saveAnnouncementAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const admin = createAdminClient();
 
   const title = String(formData.get("title") ?? "").trim();
@@ -651,13 +542,6 @@ export async function saveAnnouncementAction(
       if (insErr) return { error: `Erro ao criar comunicado: ${translateError(insErr)}` };
     }
 
-    await logAuditEvent({
-      action: isActive ? "Publicação de Comunicado Global" : "Desativação de Comunicado",
-      tenantName: "Global",
-      superAdminEmail: user.email!,
-      details: isActive ? `Título: ${title}` : "Comunicado desativado.",
-    });
-
     revalidatePath("/", "layout");
     revalidatePath("/super-admin");
     return {
@@ -681,7 +565,7 @@ export type SuperAdminMember = {
 export async function addSuperAdminAction(
   rawEmail: string,
 ): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const email = rawEmail.trim().toLowerCase();
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -709,13 +593,6 @@ export async function addSuperAdminAction(
     return { ok: false, error: translateError(insErr) };
   }
 
-  await logAuditEvent({
-    action: "Adição de Super Admin",
-    tenantName: "Acesso Master",
-    superAdminEmail: user.email!,
-    details: `Novo Super Admin autorizado: ${email}`,
-  });
-
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");
   return { ok: true, message: `Super Admin ${email} adicionado com sucesso.` };
@@ -724,7 +601,7 @@ export async function addSuperAdminAction(
 export async function removeSuperAdminAction(
   id: string,
 ): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
-  const { user } = await requireSuperAdmin();
+  await requireSuperAdmin();
   const admin = createAdminClient();
 
   const { data: allRows, error: listErr } = await admin
@@ -752,13 +629,6 @@ export async function removeSuperAdminAction(
   if (delErr) {
     return { ok: false, error: translateError(delErr) };
   }
-
-  await logAuditEvent({
-    action: "Remoção de Super Admin",
-    tenantName: "Acesso Master",
-    superAdminEmail: user.email!,
-    details: `Acesso de Super Admin revogado para: ${target.email}`,
-  });
 
   revalidatePath("/super-admin");
   revalidatePath("/", "layout");

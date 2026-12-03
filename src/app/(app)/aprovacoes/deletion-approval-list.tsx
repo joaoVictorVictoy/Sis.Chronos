@@ -1,29 +1,44 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { AlertTriangleIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NativeCheckbox } from "@/components/native-select";
 import { FormAlert, SubmitButton } from "@/components/form";
-import { initialActionState } from "@/lib/actions";
+import { initialActionState, type ActionState } from "@/lib/actions";
 import { formatDate, formatHours } from "@/lib/format";
 import type { PendingEntry } from "./page";
 import { reviewDeletionAction } from "../apontamentos/actions";
 
 export function DeletionApprovalList({ requests }: { requests: PendingEntry[] }) {
-  const [state, formAction] = useActionState(reviewDeletionAction, initialActionState);
   const [selected, setSelected] = useState<string[]>([]);
+  const [state, formAction] = useActionState(async (prev: ActionState, formData: FormData) => {
+    const res = await reviewDeletionAction(prev, formData);
+    if (res.success) {
+      setSelected([]);
+    }
+    return res;
+  }, initialActionState);
 
-  const allSelected = selected.length === requests.length && requests.length > 0;
+  const validIds = useMemo(() => new Set(requests.map((e) => e.id)), [requests]);
+  const activeSelected = useMemo(
+    () => selected.filter((id) => validIds.has(id)),
+    [selected, validIds],
+  );
+
+  const allSelected = activeSelected.length === requests.length && requests.length > 0;
   const toggleAll = () => setSelected(allSelected ? [] : requests.map((e) => e.id));
   const toggle = (id: string) =>
-    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSelected((prev) => {
+      const cleaned = prev.filter((x) => validIds.has(x));
+      return cleaned.includes(id) ? cleaned.filter((x) => x !== id) : [...cleaned, id];
+    });
 
   return (
     <form action={formAction} className="grid gap-4">
       <FormAlert state={state} />
-      {selected.map((id) => (
+      {activeSelected.map((id) => (
         <input key={id} type="hidden" name="ids" value={id} />
       ))}
 
@@ -63,7 +78,7 @@ export function DeletionApprovalList({ requests }: { requests: PendingEntry[] })
             <TableRow key={entry.id} className="bg-destructive/[0.02]">
               <TableCell>
                 <NativeCheckbox
-                  checked={selected.includes(entry.id)}
+                  checked={activeSelected.includes(entry.id)}
                   onChange={() => toggle(entry.id)}
                   aria-label={`Selecionar solicitação de ${entry.employees?.full_name ?? ""}`}
                 />
@@ -78,6 +93,10 @@ export function DeletionApprovalList({ requests }: { requests: PendingEntry[] })
                     </span>
                     <span className="text-xs text-muted-foreground">{entry.contracts.name}</span>
                   </>
+                ) : entry.clients ? (
+                  <span className="block font-medium">
+                    {entry.clients.trade_name || entry.clients.legal_name}
+                  </span>
                 ) : (
                   <span className="text-muted-foreground">Interno</span>
                 )}

@@ -67,10 +67,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     rawAba === "cliente" || rawAba === "horas-cliente"
       ? "horas-cliente"
       : rawAba === "equipe"
-      ? "equipe"
-      : rawAba === "churn" && canSeeCosts
-      ? "churn"
-      : "rentabilidade";
+        ? "equipe"
+        : rawAba === "churn" && canSeeCosts
+          ? "churn"
+          : "rentabilidade";
   const initialClientId = typeof params.cliente === "string" ? params.cliente : undefined;
 
   const today = todayISO();
@@ -118,6 +118,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     pendingCount,
     today,
     canManageContracts: isAdmin,
+    canSeeCosts,
   });
 
   const byStatus = report.contracts.reduce<Record<HealthStatus, number>>(
@@ -134,16 +135,48 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     clientName: row.client_name,
     contractName: row.contract_name,
     periodicity: row.periodicity,
-    revenue: profitability.netRevenue,
-    cost: profitability.totalCost,
-    profit: profitability.profit,
-    margin: profitability.realMargin,
-    desiredMargin: profitability.desiredMargin,
+    revenue: canSeeCosts ? profitability.netRevenue : 0,
+    cost: canSeeCosts ? profitability.totalCost : 0,
+    profit: canSeeCosts ? profitability.profit : 0,
+    margin: canSeeCosts ? profitability.realMargin : null,
+    desiredMargin: canSeeCosts ? profitability.desiredMargin : 0,
     hours: profitability.hours,
     hoursLimit: profitability.hoursLimit,
     consumption: profitability.hoursConsumption,
-    status: profitability.status,
+    status: canSeeCosts ? profitability.status : "saudavel",
   }));
+
+  const safeTeamOperationalReport = canSeeCosts
+    ? teamOperationalReport
+    : {
+        ...teamOperationalReport,
+        totalLaborCost: 0,
+        members: teamOperationalReport.members.map((m) => ({
+          ...m,
+          totalCost: 0,
+          entries: m.entries.map((e) => ({ ...e, cost: 0 })),
+        })),
+        topConsumingActivities: teamOperationalReport.topConsumingActivities.map((a) => ({
+          ...a,
+          totalCost: 0,
+        })),
+      };
+
+  const safeClientHoursReport = canSeeCosts
+    ? clientHoursReport
+    : {
+        ...clientHoursReport,
+        totalCost: 0,
+        clients: clientHoursReport.clients.map((c) => ({
+          ...c,
+          totalCost: 0,
+          byEmployee: c.byEmployee.map((e) => ({ ...e, cost: 0 })),
+          byArea: c.byArea.map((a) => ({ ...a, cost: 0 })),
+          byActivity: c.byActivity.map((a) => ({ ...a, cost: 0 })),
+          byContract: c.byContract.map((ct) => ({ ...ct, cost: 0 })),
+          entries: c.entries.map((e) => ({ ...e, costAmount: 0 })),
+        })),
+      };
 
   const scatter = report.contracts
     .filter((c) => c.profitability.realMargin !== null)
@@ -196,7 +229,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <DashboardViewTabs
         initialTab={initialTab}
         initialClientId={initialClientId}
-        clientHoursReport={clientHoursReport}
+        clientHoursReport={safeClientHoursReport}
         canSeeCosts={canSeeCosts}
         overviewContent={
           <>
@@ -228,9 +261,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <Kpi
                   label="Horas apontadas"
                   value={formatHours(totals.hours)}
-                  hint={`${formatPercent(billableShare)} faturáveis · valor hora ${
-                    totals.effectiveHourlyRate === null ? "—" : formatCurrency(totals.effectiveHourlyRate)
-                  }`}
+                  hint={`${formatPercent(billableShare)} faturáveis · valor hora ${totals.effectiveHourlyRate === null ? "—" : formatCurrency(totals.effectiveHourlyRate)
+                    }`}
                 >
                   <div className="flex flex-wrap gap-1 pt-1">
                     {(Object.keys(byStatus) as HealthStatus[]).map((status) =>
@@ -267,20 +299,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                   label="Contratos com Movimento"
                   value={String(report.contracts.length)}
                   hint="no período selecionado"
-                >
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {(Object.keys(byStatus) as HealthStatus[]).map((status) =>
-                      byStatus[status] > 0 ? (
-                        <span key={status} className="flex items-center gap-1">
-                          <StatusBadge status={status} />
-                          <span className="text-xs text-muted-foreground">
-                            {byStatus[status]} {byStatus[status] === 1 ? "contrato" : "contratos"}
-                          </span>
-                        </span>
-                      ) : null,
-                    )}
-                  </div>
-                </Kpi>
+                />
               </div>
             )}
 
@@ -509,7 +528,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         }
         teamContent={
           <>
-            <TeamOperationalView report={teamOperationalReport} canSeeCosts={canSeeCosts} />
+            <TeamOperationalView report={safeTeamOperationalReport} canSeeCosts={canSeeCosts} />
 
             {canSeeCosts ? (
               <div className="grid gap-6 xl:grid-cols-2">
