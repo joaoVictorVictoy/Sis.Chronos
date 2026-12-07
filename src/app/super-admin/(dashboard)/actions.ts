@@ -692,3 +692,151 @@ export async function removeSuperAdminAction(
   revalidatePath("/", "layout");
   return { ok: true, message: `Acesso de Super Admin removido para ${target.email}.` };
 }
+
+export type UpdateTenantUserCredentialsInput = {
+  tenantId: string;
+  userId: string;
+  role: "admin" | "gestor" | "colaborador";
+  canViewCosts: boolean;
+  active: boolean;
+  email: string;
+  newPassword?: string;
+};
+
+export async function updateTenantUserCredentialsAction(
+  input: UpdateTenantUserCredentialsInput,
+): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  await requireSuperAdmin();
+
+  const validRoles = ["admin", "gestor", "colaborador"] as const;
+  if (!validRoles.includes(input.role)) {
+    return { ok: false, error: "Cargo inválido." };
+  }
+
+  const normalizedEmail = input.email.trim().toLowerCase();
+  if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return { ok: false, error: "Informe um e-mail válido." };
+  }
+
+  const nextPassword = input.newPassword?.trim() ?? "";
+  if (nextPassword.length > 0 && nextPassword.length < 8) {
+    return { ok: false, error: "A nova senha deve ter no mínimo 8 caracteres." };
+  }
+
+  const admin = createAdminClient();
+
+  const { data: currentProfile, error: fetchErr } = await admin
+    .from("profiles")
+    .select("id, tenant_id, email, role, active")
+    .eq("id", input.userId)
+    .eq("tenant_id", input.tenantId)
+    .maybeSingle();
+
+  if (fetchErr) {
+    return { ok: false, error: translateError(fetchErr) };
+  }
+  if (!currentProfile) {
+    return { ok: false, error: "Usuário não encontrado nesta empresa." };
+  }
+
+  // Impede deixar a empresa sem nenhum administrador ativo
+  const losingAdminAccess =
+    currentProfile.role === "admin" &&
+    currentProfile.active &&
+    (input.role !== "admin" || !input.active);
+
+  if (losingAdminAccess) {
+    const { count: activeAdmins } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", input.tenantId)
+      .eq("role", "admin")
+      .eq("active", true);
+
+    if ((activeAdmins ?? 0) <= 1) {
+      return {
+        ok: false,
+        error:
+          "Promova outro administrador antes de alterar o cargo ou desativar o único administrador ativo da empresa.",
+      };
+    }
+  }
+
+  const emailChanged = normalizedEmail !== currentProfile.email.trim().toLowerCase();
+  const effectiveCanViewCosts =
+    input.role === "admin" ? true : input.role === "gestor" ? Boolean(input.canViewCosts) : false;
+
+  // 1. Atualiza credenciais de login no Supabase Auth (se e-mail ou senha mudaram)
+  if (emailChanged || nextPassword.length > 0) {
+    const authPayload: { email?: string; email_confirm?: boolean; password?: string } = {};
+    if (emailChanged) {
+      authPayload.email = normalizedEmail;
+      authPayload.email_confirm = true;
+    }
+    if (nextPassword.length > 0) {
+      authPayload.password = nextPassword;
+    }
+
+    const { error: authErr } = await admin.auth.admin.updateUserById(input.userId, authPayload);
+    if (authErr) {
+      return { ok: false, error: translateError(authErr) };
+    }
+  }
+
+  // 2. Atualiza perfil (cargo, permissão de custos, status ativo e e-mail)
+  const { error: profileErr } = await admin
+    .from("profiles")
+    .update({
+      role: input.role,
+      can_view_costs: effectiveCanViewCosts,
+      active: input.active,
+      email: normalizedEmail,
+    })
+    .eq("id", input.userId)
+    .eq("tenant_id", input.tenantId);
+
+  if (profileErr) {
+    return { ok: false, error: translateError(profileErr) };
+  }
+
+  // 3. Sincroniza colaborador vinculado na mesma empresa (se existir)
+  const employeeUpdate: { active: boolean; is_active: boolean; email?: string } = {
+    active: input.active,
+    is_active: input.active,
+  };
+  if (emailChanged) {
+    employeeUpdate.email = normalizedEmail;
+  }
+
+  const { error: empErr } = await admin
+    .from("employees")
+    .update(employeeUpdate)
+    .eq("tenant_id", input.tenantId)
+    .eq("profile_id", input.userId);
+
+  // Se houver conflito de e-mail único em employees, mantém sincronia de status sem falhar a operação principal
+  if (empErr && emailChanged) {
+    await admin
+      .from("employees")
+      .update({ active: input.active, is_active: input.active })
+      .eq("tenant_id", input.tenantId)
+      .eq("profile_id", input.userId);
+  }
+
+  revalidatePath("/super-admin");
+  revalidatePath("/", "layout");
+
+  const changes: string[] = [];
+  if (input.role !== currentProfile.role) changes.push("cargo");
+  if (input.active !== currentProfile.active) changes.push(input.active ? "reativação" : "desativação");
+  if (emailChanged) changes.push("e-mail");
+  if (nextPassword.length > 0) changes.push("senha");
+
+  return {
+    ok: true,
+    message:
+      changes.length > 0
+        ? `Credenciais atualizadas (${changes.join(", ")}).`
+        : "Permissões do usuário atualizadas com sucesso.",
+  };
+}

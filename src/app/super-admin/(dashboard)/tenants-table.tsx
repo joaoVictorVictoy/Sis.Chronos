@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ActivityIcon,
@@ -12,6 +13,8 @@ import {
   CopyIcon,
   DownloadIcon,
   Edit3Icon,
+  EyeIcon,
+  EyeOffIcon,
   HeartPulseIcon,
   KeyRoundIcon,
   LogInIcon,
@@ -24,6 +27,7 @@ import {
   Trash2Icon,
   TrendingUpIcon,
   UserCheckIcon,
+  UserCogIcon,
   UsersIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +49,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NativeSelect } from "@/components/native-select";
+import { NativeCheckbox, NativeSelect } from "@/components/native-select";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
 import { initialActionState } from "@/lib/actions";
 import type { Tables } from "@/lib/database.types";
@@ -61,6 +65,7 @@ import {
   toggleTenantStatusAction,
   updateTenantMaxUsersAction,
   updateTenantSubscriptionAction,
+  updateTenantUserCredentialsAction,
   type TenantHealthData,
 } from "./actions";
 
@@ -1031,16 +1036,19 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       )}
 
       {/* Dialog: Lista de Usuários da Empresa */}
-      {viewUsersTenant && (
-        <TenantUsersDialog
-          key={viewUsersTenant.id}
-          tenant={viewUsersTenant}
-          onClose={() => setViewUsersTenant(null)}
-          onGenerateAccessLink={(email) =>
-            handleGenerateAccessLink(email, viewUsersTenant.name)
-          }
-        />
-      )}
+      {viewUsersTenant && (() => {
+        const liveTenant = tenants.find((t) => t.id === viewUsersTenant.id) ?? viewUsersTenant;
+        return (
+          <TenantUsersDialog
+            key={liveTenant.id}
+            tenant={liveTenant}
+            onClose={() => setViewUsersTenant(null)}
+            onGenerateAccessLink={(email) =>
+              handleGenerateAccessLink(email, liveTenant.name)
+            }
+          />
+        );
+      })()}
 
       {/* Dialog: Visão 360° e Saúde da Empresa */}
       {healthTenant && (
@@ -1127,10 +1135,61 @@ function TenantUsersDialog({
   onClose: () => void;
   onGenerateAccessLink: (email: string) => void;
 }) {
+  const router = useRouter();
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "gestor" | "colaborador">("all");
   const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
   const [memberSearch, setMemberSearch] = useState("");
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editRole, setEditRole] = useState<"admin" | "gestor" | "colaborador">("colaborador");
+  const [editCanViewCosts, setEditCanViewCosts] = useState(false);
+  const [editActive, setEditActive] = useState(true);
+  const [editEmail, setEditEmail] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingUser, startSaveTransition] = useTransition();
+
+  const openEditor = (u: TenantMember) => {
+    if (editingUserId === u.id) {
+      setEditingUserId(null);
+      setEditError(null);
+      return;
+    }
+    const nr = normalizeMemberRole(u.role);
+    setEditingUserId(u.id);
+    setEditRole(nr);
+    setEditCanViewCosts(nr === "admin" ? true : nr === "gestor" ? u.canViewCosts : false);
+    setEditActive(u.active);
+    setEditEmail(u.email);
+    setEditPassword("");
+    setShowPassword(false);
+    setEditError(null);
+  };
+
+  const handleSaveCredentials = (e: React.FormEvent, userId: string) => {
+    e.preventDefault();
+    setEditError(null);
+    startSaveTransition(async () => {
+      const res = await updateTenantUserCredentialsAction({
+        tenantId: tenant.id,
+        userId,
+        role: editRole,
+        canViewCosts: editCanViewCosts,
+        active: editActive,
+        email: editEmail,
+        newPassword: editPassword || undefined,
+      });
+      if (!res.ok) {
+        setEditError(res.error);
+        return;
+      }
+      toast.success(res.message);
+      setEditingUserId(null);
+      setEditPassword("");
+      router.refresh();
+    });
+  };
 
   const roleCounts = useMemo(() => {
     let admin = 0;
@@ -1266,77 +1325,208 @@ function TenantUsersDialog({
           ) : (
             filteredUsers.map((u) => {
               const nr = normalizeMemberRole(u.role);
+              const isEditing = editingUserId === u.id;
               return (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between gap-4 p-3.5 rounded-xl border bg-card/60 hover:bg-muted/30 transition-colors"
+                  className="rounded-xl border bg-card/60 hover:bg-muted/30 transition-colors"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p
-                        className="font-semibold text-sm text-foreground truncate max-w-[200px]"
-                        title={u.fullName}
-                      >
-                        {u.fullName}
-                      </p>
-                      {nr === "admin" ? (
-                        <Badge variant="default" className="text-[10px] px-2 py-0.5 shrink-0">
-                          Administrador
-                        </Badge>
-                      ) : nr === "gestor" ? (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] px-2 py-0.5 shrink-0 border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p
+                          className="font-semibold text-sm text-foreground truncate max-w-[200px]"
+                          title={u.fullName}
                         >
-                          Gestor
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-[10px] px-2 py-0.5 shrink-0">
-                          Colaborador
-                        </Badge>
-                      )}
-                      {nr === "gestor" && u.canViewCosts && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] px-1.5 py-0.5 shrink-0 text-muted-foreground"
-                        >
-                          Vê custos
-                        </Badge>
-                      )}
-                      {!u.active && (
-                        <Badge variant="destructive" className="text-[10px] px-2 py-0.5 shrink-0">
-                          Inativo
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className="truncate max-w-[240px] sm:max-w-sm" title={u.email}>
-                        {u.email}
-                      </span>
-                      <button
-                        onClick={() => copyEmail(u.email)}
-                        className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded hover:bg-muted shrink-0 cursor-pointer"
-                        title="Copiar e-mail"
-                      >
-                        {copiedEmail === u.email ? (
-                          <CheckIcon className="size-3.5 text-emerald-500" />
+                          {u.fullName}
+                        </p>
+                        {nr === "admin" ? (
+                          <Badge variant="default" className="text-[10px] px-2 py-0.5 shrink-0">
+                            Administrador
+                          </Badge>
+                        ) : nr === "gestor" ? (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-2 py-0.5 shrink-0 border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                          >
+                            Gestor
+                          </Badge>
                         ) : (
-                          <CopyIcon className="size-3.5" />
+                          <Badge variant="secondary" className="text-[10px] px-2 py-0.5 shrink-0">
+                            Colaborador
+                          </Badge>
                         )}
-                      </button>
+                        {nr === "gestor" && u.canViewCosts && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-1.5 py-0.5 shrink-0 text-muted-foreground"
+                          >
+                            Vê custos
+                          </Badge>
+                        )}
+                        {!u.active && (
+                          <Badge variant="destructive" className="text-[10px] px-2 py-0.5 shrink-0">
+                            Inativo
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span className="truncate max-w-[220px] sm:max-w-xs" title={u.email}>
+                          {u.email}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyEmail(u.email)}
+                          className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded hover:bg-muted shrink-0 cursor-pointer"
+                          title="Copiar e-mail"
+                        >
+                          {copiedEmail === u.email ? (
+                            <CheckIcon className="size-3.5 text-emerald-500" />
+                          ) : (
+                            <CopyIcon className="size-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isEditing ? "secondary" : "outline"}
+                        className="h-8 gap-1.5 text-xs shrink-0 cursor-pointer"
+                        onClick={() => openEditor(u)}
+                        title="Alterar cargo, status, e-mail ou senha do usuário"
+                      >
+                        <UserCogIcon className="size-3.5" />
+                        <span className="whitespace-nowrap">Credenciais</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/50 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 shrink-0 cursor-pointer"
+                        onClick={() => onGenerateAccessLink(u.email)}
+                        title="Gerar link mágico de login sem necessidade de senha"
+                      >
+                        <KeyRoundIcon className="size-3.5" />
+                        <span className="whitespace-nowrap">Link de Login</span>
+                      </Button>
                     </div>
                   </div>
 
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/50 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 shrink-0 cursor-pointer ml-2"
-                    onClick={() => onGenerateAccessLink(u.email)}
-                    title="Gerar link mágico de login sem necessidade de senha"
-                  >
-                    <KeyRoundIcon className="size-3.5" />
-                    <span className="whitespace-nowrap">Link de Login</span>
-                  </Button>
+                  {isEditing && (
+                    <form
+                      onSubmit={(e) => handleSaveCredentials(e, u.id)}
+                      className="border-t bg-muted/25 p-3.5 space-y-3 rounded-b-xl"
+                    >
+                      {editError && (
+                        <div className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                          {editError}
+                        </div>
+                      )}
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Field label="Cargo / Perfil" htmlFor={`sa-role-${u.id}`}>
+                          <NativeSelect
+                            id={`sa-role-${u.id}`}
+                            value={editRole}
+                            onChange={(e) => {
+                              const nextRole = e.target.value as "admin" | "gestor" | "colaborador";
+                              setEditRole(nextRole);
+                              if (nextRole === "admin") setEditCanViewCosts(true);
+                              else if (nextRole === "colaborador") setEditCanViewCosts(false);
+                            }}
+                          >
+                            <option value="admin">Administrador</option>
+                            <option value="gestor">Gestor</option>
+                            <option value="colaborador">Colaborador</option>
+                          </NativeSelect>
+                        </Field>
+
+                        <Field label="E-mail de login" htmlFor={`sa-email-${u.id}`}>
+                          <Input
+                            id={`sa-email-${u.id}`}
+                            type="email"
+                            value={editEmail}
+                            onChange={(e) => setEditEmail(e.target.value)}
+                            required
+                          />
+                        </Field>
+                      </div>
+
+                      <Field
+                        label="Nova senha (opcional)"
+                        htmlFor={`sa-pass-${u.id}`}
+                        hint="Deixe em branco para manter a senha atual (mínimo 8 caracteres)."
+                      >
+                        <div className="relative">
+                          <Input
+                            id={`sa-pass-${u.id}`}
+                            type={showPassword ? "text" : "password"}
+                            value={editPassword}
+                            onChange={(e) => setEditPassword(e.target.value)}
+                            placeholder="••••••••"
+                            minLength={8}
+                            autoComplete="new-password"
+                            className="pr-9"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            className="absolute right-2.5 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                          >
+                            {showPassword ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                          </button>
+                        </div>
+                      </Field>
+
+                      <div className="flex flex-wrap items-center gap-4 pt-0.5 text-xs">
+                        {editRole === "gestor" && (
+                          <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <NativeCheckbox
+                              checked={editCanViewCosts}
+                              onChange={(e) => setEditCanViewCosts(e.target.checked)}
+                            />
+                            <span>Pode ver custos e rentabilidade</span>
+                          </label>
+                        )}
+                        <label className="inline-flex items-center gap-2 cursor-pointer">
+                          <NativeCheckbox
+                            checked={editActive}
+                            onChange={(e) => setEditActive(e.target.checked)}
+                          />
+                          <span>Acesso ativo</span>
+                        </label>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 text-xs"
+                          disabled={savingUser}
+                          onClick={() => {
+                            setEditingUserId(null);
+                            setEditError(null);
+                          }}
+                        >
+                          Cancelar
+                        </Button>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          className="h-8 text-xs cursor-pointer"
+                          disabled={savingUser}
+                        >
+                          {savingUser ? "Salvando..." : "Salvar credenciais"}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               );
             })
