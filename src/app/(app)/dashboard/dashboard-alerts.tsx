@@ -12,6 +12,8 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/components/i18n-provider";
+import { interpolate } from "@/lib/i18n";
 import type { Alert, AlertLevel } from "@/lib/alerts";
 
 const STORAGE_KEY = "dashboard_alerts_hidden";
@@ -65,6 +67,8 @@ const ALERT_COLOR: Record<AlertLevel, string> = {
 };
 
 export function DashboardAlerts({ alerts }: { alerts: Alert[] }) {
+  const { dict } = useI18n();
+  const a = dict.dashboard.alerts;
   const isHidden = useSyncExternalStore(
     subscribeAlertsHidden,
     getAlertsHiddenSnapshot,
@@ -85,18 +89,16 @@ export function DashboardAlerts({ alerts }: { alerts: Alert[] }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <CardTitle className="text-base font-semibold">Alertas</CardTitle>
+              <CardTitle className="text-base font-semibold">{a.title}</CardTitle>
               <Badge
                 variant={criticalCount > 0 ? "destructive" : "secondary"}
                 className="text-xs tabular-nums"
               >
-                {alerts.length} {alerts.length === 1 ? "alerta" : "alertas"}
+                {alerts.length} {alerts.length === 1 ? a.singular : a.plural}
               </Badge>
             </div>
             {!isHidden && (
-              <CardDescription className="text-xs mt-0.5">
-                O que precisa de atenção agora.
-              </CardDescription>
+              <CardDescription className="text-xs mt-0.5">{a.subtitle}</CardDescription>
             )}
           </div>
 
@@ -106,17 +108,17 @@ export function DashboardAlerts({ alerts }: { alerts: Alert[] }) {
             size="sm"
             onClick={toggleHidden}
             className="h-7 text-xs gap-1.5 shadow-2xs cursor-pointer"
-            title={isHidden ? "Exibir os alertas do dashboard" : "Ocultar os alertas do dashboard"}
+            title={isHidden ? a.showTooltip : a.hideTooltip}
           >
             {isHidden ? (
               <>
                 <EyeIcon className="size-3.5" />
-                Mostrar alertas ({alerts.length})
+                {interpolate(a.showAlerts, { count: alerts.length })}
               </>
             ) : (
               <>
                 <EyeOffIcon className="size-3.5" />
-                Ocultar alertas
+                {a.hideAlerts}
               </>
             )}
           </Button>

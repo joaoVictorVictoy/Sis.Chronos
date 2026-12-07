@@ -10,6 +10,8 @@ import { InfoTooltip } from "@/components/info-tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { useI18n } from "@/components/i18n-provider";
+import { interpolate } from "@/lib/i18n";
 import { formatCurrency, formatHours, formatPercent } from "@/lib/format";
 import { PERIODICITY_LABELS } from "@/lib/contracts";
 import type { HealthStatus } from "@/lib/profitability";
@@ -51,15 +53,18 @@ function ConsumptionBar({
   cost: number;
   hours: number;
 }) {
+  const { locale, dict } = useI18n();
+  const cp = dict.dashboard.clientsPanel;
+
   if (revenue <= 0 && (cost > 0 || hours > 0)) {
     return (
       <span className="text-xs font-medium text-[--viz-critical]">
-        limite zerado · sem receita contratual
+        {cp.noRevenueLimit}
       </span>
     );
   }
   if (consumption === null) {
-    return <span className="text-xs text-muted-foreground">sem limite de horas definido</span>;
+    return <span className="text-xs text-muted-foreground">{cp.noHoursLimit}</span>;
   }
   const ratio = Math.min(consumption, 1);
   const color = consumption >= 1 ? "var(--viz-critical)" : consumption >= 0.8 ? "var(--viz-warning)" : "var(--viz-1)";
@@ -68,7 +73,9 @@ function ConsumptionBar({
       <div className="h-1.5 rounded-full bg-muted">
         <div className="h-1.5 rounded-full" style={{ width: `${ratio * 100}%`, background: color }} />
       </div>
-      <span className="text-xs text-muted-foreground">{formatPercent(consumption)} do limite de horas</span>
+      <span className="text-xs text-muted-foreground">
+        {interpolate(cp.consumptionOfLimit, { pct: formatPercent(consumption, locale) })}
+      </span>
     </div>
   );
 }
@@ -87,6 +94,14 @@ export function ClientsPanel({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { locale, dict } = useI18n();
+  const cp = dict.dashboard.clientsPanel;
+  const sortLabels: Record<SortKey, string> = {
+    profit: cp.sortProfit,
+    margin: cp.sortMargin,
+    revenue: cp.sortRevenue,
+    consumption: cp.sortConsumption,
+  };
   const [view, setView] = useState<"cards" | "tabela">("cards");
   const [sort, setSort] = useState<SortKey>(canSeeCosts ? "profit" : "consumption");
 
@@ -121,14 +136,10 @@ export function ClientsPanel({
     <Card>
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2">
-          <CardTitle>Clientes e contratos</CardTitle>
+          <CardTitle>{cp.title}</CardTitle>
           <InfoTooltip
             side="right"
-            text={
-              canSeeCosts
-                ? "Margem real contra a desejada e consumo do limite de horas."
-                : "Acompanhe as horas e o consumo do limite de horas dos contratos."
-            }
+            text={canSeeCosts ? cp.tooltipFinancial : cp.tooltipOperational}
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -139,14 +150,14 @@ export function ClientsPanel({
               variant={sort === key ? "secondary" : "ghost"}
               onClick={() => setSort(key)}
             >
-              {SORT_LABELS[key]}
+              {sortLabels[key]}
             </Button>
           ))}
           <Button
             size="icon-sm"
             variant="outline"
             onClick={() => setView((v) => (v === "cards" ? "tabela" : "cards"))}
-            aria-label={view === "cards" ? "Ver em tabela" : "Ver em cards"}
+            aria-label={view === "cards" ? cp.viewAsTable : cp.viewAsCards}
           >
             {view === "cards" ? <TableIcon /> : <LayoutGridIcon />}
           </Button>
@@ -154,7 +165,7 @@ export function ClientsPanel({
       </CardHeader>
       <CardContent>
         {sorted.length === 0 ? (
-          <EmptyState>Nenhum contrato com movimento no período.</EmptyState>
+          <EmptyState>{cp.empty}</EmptyState>
         ) : view === "cards" ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {sorted.map((item) => {
@@ -164,7 +175,7 @@ export function ClientsPanel({
                     <div className="min-w-0">
                       <p className="truncate font-medium">{item.clientName}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {item.contractName} · {PERIODICITY_LABELS[item.periodicity]}
+                        {item.contractName} · {dict.common.periodicity[item.periodicity]}
                       </p>
                     </div>
                     {canSeeCosts ? <StatusBadge status={item.status} /> : null}
@@ -174,21 +185,21 @@ export function ClientsPanel({
                     <>
                       <div className="grid grid-cols-3 gap-2 text-sm">
                         <div>
-                          <p className="text-xs text-muted-foreground">Receita</p>
-                          <p className="tabular-nums">{formatCurrency(item.revenue)}</p>
+                          <p className="text-xs text-muted-foreground">{dict.common.revenue}</p>
+                          <p className="tabular-nums">{formatCurrency(item.revenue, locale)}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Custo</p>
-                          <p className="tabular-nums">{formatCurrency(item.cost)}</p>
+                          <p className="text-xs text-muted-foreground">{dict.common.cost}</p>
+                          <p className="tabular-nums">{formatCurrency(item.cost, locale)}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Lucro</p>
-                          <p className="tabular-nums font-medium">{formatCurrency(item.profit)}</p>
+                          <p className="text-xs text-muted-foreground">{dict.common.profit}</p>
+                          <p className="tabular-nums font-medium">{formatCurrency(item.profit, locale)}</p>
                         </div>
                       </div>
 
                       <p className="text-sm flex items-center flex-wrap gap-1">
-                        <span>Margem</span>
+                        <span>{dict.common.margin}</span>
                         {item.margin !== null ? (
                           <span
                             className={`font-medium tabular-nums ${
@@ -199,30 +210,30 @@ export function ClientsPanel({
                                   : "text-[--viz-warning]"
                             }`}
                           >
-                            {formatPercent(item.margin)}
+                            {formatPercent(item.margin, locale)}
                           </span>
                         ) : item.cost > 0 ? (
                           <span className="font-semibold text-[--viz-critical]">
-                            Prejuízo (-100%)
+                            {cp.loss100}
                           </span>
                         ) : (
                           <span className="font-medium text-muted-foreground">—</span>
                         )}
                         <span className="text-muted-foreground">
-                          · meta {formatPercent(item.desiredMargin)}
+                          {interpolate(cp.targetPrefix, { pct: formatPercent(item.desiredMargin, locale) })}
                         </span>
                       </p>
                     </>
                   ) : (
                     <div className="grid grid-cols-2 gap-2 text-sm py-1">
                       <div>
-                        <p className="text-xs text-muted-foreground">Horas Apontadas</p>
+                        <p className="text-xs text-muted-foreground">{cp.hoursLogged}</p>
                         <p className="tabular-nums font-medium">{formatHours(item.hours)}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground">Consumo de Horas</p>
+                        <p className="text-xs text-muted-foreground">{cp.hoursConsumption}</p>
                         <p className="tabular-nums font-medium">
-                          {item.consumption === null ? "—" : formatPercent(item.consumption)}
+                          {item.consumption === null ? "—" : formatPercent(item.consumption, locale)}
                         </p>
                       </div>
                     </div>
@@ -237,7 +248,7 @@ export function ClientsPanel({
 
                   {item.clientId && (
                     <div className="flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-                      <span className="text-muted-foreground">Apontamentos</span>
+                      <span className="text-muted-foreground">{cp.entriesLabel}</span>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -248,7 +259,7 @@ export function ClientsPanel({
                         className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
                       >
                         <ClockIcon className="size-3.5" />
-                        Ver horas do mês
+                        {cp.viewMonthHours}
                       </button>
                     </div>
                   )}
@@ -274,22 +285,22 @@ export function ClientsPanel({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Cliente / contrato</TableHead>
+                <TableHead>{cp.colClientContract}</TableHead>
                 {canSeeCosts ? (
                   <>
-                    <TableHead className="text-right">Receita</TableHead>
-                    <TableHead className="text-right">Custo</TableHead>
-                    <TableHead className="text-right">Lucro</TableHead>
-                    <TableHead className="text-right">Margem</TableHead>
-                    <TableHead className="text-right">Meta</TableHead>
+                    <TableHead className="text-right">{dict.common.revenue}</TableHead>
+                    <TableHead className="text-right">{dict.common.cost}</TableHead>
+                    <TableHead className="text-right">{dict.common.profit}</TableHead>
+                    <TableHead className="text-right">{dict.common.margin}</TableHead>
+                    <TableHead className="text-right">{dict.common.target}</TableHead>
                   </>
                 ) : (
-                  <TableHead>Periodicidade</TableHead>
+                  <TableHead>{cp.colPeriodicity}</TableHead>
                 )}
-                <TableHead className="text-right">Horas</TableHead>
-                <TableHead className="text-right">Consumo</TableHead>
-                {canSeeCosts ? <TableHead>Status</TableHead> : null}
-                <TableHead className="text-right w-24">Extrato</TableHead>
+                <TableHead className="text-right">{dict.common.hours}</TableHead>
+                <TableHead className="text-right">{cp.colConsumption}</TableHead>
+                {canSeeCosts ? <TableHead>{dict.common.status}</TableHead> : null}
+                <TableHead className="text-right w-24">{cp.colStatement}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -307,9 +318,9 @@ export function ClientsPanel({
                   </TableCell>
                   {canSeeCosts ? (
                     <>
-                      <TableCell className="text-right tabular-nums">{formatCurrency(item.revenue)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatCurrency(item.cost)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatCurrency(item.profit)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatCurrency(item.revenue, locale)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatCurrency(item.cost, locale)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatCurrency(item.profit, locale)}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {item.margin !== null ? (
                           <span
@@ -321,29 +332,29 @@ export function ClientsPanel({
                                   : "text-[--viz-warning] font-medium"
                             }
                           >
-                            {formatPercent(item.margin)}
+                            {formatPercent(item.margin, locale)}
                           </span>
                         ) : item.cost > 0 ? (
                           <span className="text-[--viz-critical] font-semibold text-xs">
-                            Prejuízo (-100%)
+                            {cp.loss100}
                           </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">
-                        {formatPercent(item.desiredMargin)}
+                        {formatPercent(item.desiredMargin, locale)}
                       </TableCell>
                     </>
                   ) : (
-                    <TableCell className="text-muted-foreground">{PERIODICITY_LABELS[item.periodicity]}</TableCell>
+                    <TableCell className="text-muted-foreground">{dict.common.periodicity[item.periodicity]}</TableCell>
                   )}
                   <TableCell className="text-right tabular-nums">{formatHours(item.hours)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {item.consumption !== null ? (
-                      formatPercent(item.consumption)
+                      formatPercent(item.consumption, locale)
                     ) : item.revenue <= 0 && (item.cost > 0 || item.hours > 0) ? (
-                      <span className="text-xs text-[--viz-critical] font-medium">Sem receita</span>
+                      <span className="text-xs text-[--viz-critical] font-medium">{cp.noRevenueBadge}</span>
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
@@ -359,11 +370,11 @@ export function ClientsPanel({
                         size="xs"
                         variant="ghost"
                         onClick={() => openClientHours(item.clientId!)}
-                        title="Ver todas as horas deste cliente no mês"
+                        title={cp.hoursButtonTitle}
                         className="gap-1 text-xs"
                       >
                         <ClockIcon className="size-3.5" />
-                        Horas
+                        {cp.hoursButton}
                       </Button>
                     ) : null}
                   </TableCell>

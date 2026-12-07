@@ -3,8 +3,10 @@ import { EmptyState, PageHeader } from "@/components/page-header";
 import { ExportMenu } from "@/components/export-menu";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireContext } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
+import type { Locale } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatHours, formatPercent, todayISO } from "@/lib/format";
+import { formatHours, formatPercent, todayISO } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
 import { analyzeMyHours, type MyHoursRow } from "@/lib/personal-analytics";
 import { BarList } from "../dashboard/charts";
@@ -20,13 +22,16 @@ function Kpi({
   value,
   expected,
   hint,
+  locale,
 }: {
   label: string;
   value: number;
   expected?: number;
   hint?: string;
+  locale: Locale;
 }) {
   const ratio = expected && expected > 0 ? Math.min(value / expected, 1) : null;
+  const isEn = locale === "en-US";
   return (
     <Card>
       <CardHeader className="gap-1">
@@ -41,8 +46,8 @@ function Kpi({
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Esperado {formatHours(expected)}
-              {expected > 0 ? ` · ${formatPercent(value / expected)}` : ""}
+              {isEn ? "Expected" : "Esperado"} {formatHours(expected)}
+              {expected > 0 ? ` · ${formatPercent(value / expected, locale)}` : ""}
             </p>
           </>
         ) : null}
@@ -53,24 +58,34 @@ function Kpi({
 }
 
 export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minhas-analises">) {
-  const params = await searchParams;
-  const { tenant, employeeId, employeeMonthlyHours, profile } = await requireContext();
+  const [params, { tenant, employeeId, employeeMonthlyHours, profile }, { locale, dict }] = await Promise.all([
+    searchParams,
+    requireContext(),
+    getServerI18n(),
+  ]);
+  const isEn = locale === "en-US";
   const today = todayISO();
-  const period = resolvePeriod(today, {
-    periodo: typeof params.periodo === "string" ? params.periodo : undefined,
-    de: typeof params.de === "string" ? params.de : undefined,
-    ate: typeof params.ate === "string" ? params.ate : undefined,
-  });
+  const period = resolvePeriod(
+    today,
+    {
+      periodo: typeof params.periodo === "string" ? params.periodo : undefined,
+      de: typeof params.de === "string" ? params.de : undefined,
+      ate: typeof params.ate === "string" ? params.ate : undefined,
+    },
+    locale,
+  );
 
   if (!employeeId) {
     return (
       <div className="grid gap-6">
-        <PageHeader title="Minhas análises" />
+        <PageHeader title={dict.myAnalytics.pageTitle} />
         <Card>
           <CardHeader>
-            <CardTitle>Sem cadastro de colaborador</CardTitle>
+            <CardTitle>{isEn ? "No team member record" : "Sem cadastro de colaborador"}</CardTitle>
             <CardDescription>
-              Seu login ainda não está vinculado a um colaborador, então não há horas para analisar.
+              {isEn
+                ? "Your login is not linked to a team member yet, so there are no hours to analyze."
+                : "Seu login ainda não está vinculado a um colaborador, então não há horas para analisar."}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -102,38 +117,57 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Minhas análises"
-        description={`${profile.full_name.split(" ")[0]}, aqui está o seu ${period.label.toLowerCase()}.`}
+        title={dict.myAnalytics.pageTitle}
+        description={
+          isEn
+            ? `${profile.full_name.split(" ")[0]}, here is your summary for ${period.label}.`
+            : `${profile.full_name.split(" ")[0]}, aqui está o seu ${period.label.toLowerCase()}.`
+        }
       >
-        <ExportMenu dataset="apontamentos" label="Exportar minhas horas" scope="meus" />
+        <ExportMenu
+          dataset="apontamentos"
+          label={isEn ? "Export my hours" : "Exportar minhas horas"}
+          scope="meus"
+        />
       </PageHeader>
 
       <PeriodFilter preset={period.preset} from={period.from} to={period.to} />
 
       <div className={`grid gap-4 sm:grid-cols-2 ${showBillable ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
-        <Kpi label="Hoje" value={a.hoursToday} expected={a.expectedToday} />
-        <Kpi label="Esta semana" value={a.hoursThisWeek} expected={a.expectedThisWeek} />
+        <Kpi label={dict.common.today} value={a.hoursToday} expected={a.expectedToday} locale={locale} />
         <Kpi
-          label="No período"
+          label={isEn ? "This week" : "Esta semana"}
+          value={a.hoursThisWeek}
+          expected={a.expectedThisWeek}
+          locale={locale}
+        />
+        <Kpi
+          label={isEn ? "In period" : "No período"}
           value={a.totalHours}
           expected={a.expectedHoursTotal}
+          locale={locale}
           hint={
             a.leaveDays.length > 0
-              ? `${a.leaveDays.length} ${a.leaveDays.length === 1 ? "dia útil" : "dias úteis"} férias/recesso · saldo ${a.balance >= 0 ? "+" : ""}${formatHours(a.balance)} até hoje`
-              : `Saldo de ${a.balance >= 0 ? "+" : ""}${formatHours(a.balance)} até hoje`
+              ? isEn
+                ? `${a.leaveDays.length} ${a.leaveDays.length === 1 ? "business day" : "business days"} on leave · balance ${a.balance >= 0 ? "+" : ""}${formatHours(a.balance)} to date`
+                : `${a.leaveDays.length} ${a.leaveDays.length === 1 ? "dia útil" : "dias úteis"} férias/recesso · saldo ${a.balance >= 0 ? "+" : ""}${formatHours(a.balance)} até hoje`
+              : isEn
+                ? `Balance of ${a.balance >= 0 ? "+" : ""}${formatHours(a.balance)} to date`
+                : `Saldo de ${a.balance >= 0 ? "+" : ""}${formatHours(a.balance)} até hoje`
           }
         />
         {showBillable ? (
           <Card>
             <CardHeader className="gap-1">
-              <CardDescription>Horas faturáveis</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{formatPercent(a.billableShare)}</CardTitle>
+              <CardDescription>{dict.home.managerSummary.billableHours}</CardDescription>
+              <CardTitle className="text-2xl tabular-nums">{formatPercent(a.billableShare, locale)}</CardTitle>
               <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted">
                 <div style={{ width: `${a.billableShare * 100}%`, background: "var(--viz-1)" }} />
                 <div style={{ width: `${(1 - a.billableShare) * 100}%`, background: "var(--viz-2)" }} />
               </div>
               <p className="text-xs text-muted-foreground">
-                {formatHours(a.billableHours)} faturáveis · {formatHours(a.totalHours - a.billableHours)} não faturáveis
+                {formatHours(a.billableHours)} {dict.common.billable.toLowerCase()} ·{" "}
+                {formatHours(a.totalHours - a.billableHours)} {dict.common.nonBillable.toLowerCase()}
               </p>
             </CardHeader>
           </Card>
@@ -142,15 +176,19 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
 
       <Card>
         <CardHeader>
-          <CardTitle>Horas por dia</CardTitle>
-          <CardDescription>A linha tracejada é a jornada diária esperada ({formatHours(dailyTarget)}).</CardDescription>
+          <CardTitle>{isEn ? "Hours per day" : "Horas por dia"}</CardTitle>
+          <CardDescription>
+            {isEn
+              ? `The dashed line shows your expected daily schedule (${formatHours(dailyTarget)}).`
+              : `A linha tracejada é a jornada diária esperada (${formatHours(dailyTarget)}).`}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {a.byDay.length === 0 ? (
             <EmptyState>
-              Nenhuma hora apontada no período.{" "}
+              {isEn ? "No hours logged in this period. " : "Nenhuma hora apontada no período. "}
               <Link href="/apontamentos" className="font-medium text-foreground underline">
-                Lançar horas
+                {dict.home.logHours}
               </Link>
               .
             </EmptyState>
@@ -163,19 +201,21 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Por cliente</CardTitle>
-            <CardDescription>Horas sem contrato aparecem como internas.</CardDescription>
+            <CardTitle>{isEn ? "By client" : "Por cliente"}</CardTitle>
+            <CardDescription>
+              {isEn ? "Hours without a contract appear as internal." : "Horas sem contrato aparecem como internas."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {a.byClient.length === 0 ? (
-              <EmptyState>Sem dados no período.</EmptyState>
+              <EmptyState>{dict.common.noData}</EmptyState>
             ) : (
               <BarList
                 items={a.byClient.map((d) => ({
                   id: d.id,
                   label: d.label,
                   value: d.hours,
-                  hint: formatPercent(d.share),
+                  hint: formatPercent(d.share, locale),
                 }))}
                 format="hours"
               />
@@ -185,19 +225,21 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
 
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Por atividade</CardTitle>
-            <CardDescription>Distribuição de horas pelas atividades apontadas.</CardDescription>
+            <CardTitle>{isEn ? "By activity" : "Por atividade"}</CardTitle>
+            <CardDescription>
+              {isEn ? "Distribution of hours across logged activities." : "Distribuição de horas pelas atividades apontadas."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {a.byActivity.length === 0 ? (
-              <EmptyState>Sem dados no período.</EmptyState>
+              <EmptyState>{dict.common.noData}</EmptyState>
             ) : (
               <BarList
                 items={a.byActivity.map((d) => ({
                   id: d.id,
                   label: d.label,
                   value: d.hours,
-                  hint: formatPercent(d.share),
+                  hint: formatPercent(d.share, locale),
                 }))}
                 format="hours"
               />
@@ -207,19 +249,21 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
 
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Por área</CardTitle>
-            <CardDescription>Distribuição de horas pelas áreas de atuação.</CardDescription>
+            <CardTitle>{isEn ? "By area" : "Por área"}</CardTitle>
+            <CardDescription>
+              {isEn ? "Distribution of hours across practice areas." : "Distribuição de horas pelas áreas de atuação."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {a.byArea.length === 0 ? (
-              <EmptyState>Sem dados no período.</EmptyState>
+              <EmptyState>{dict.common.noData}</EmptyState>
             ) : (
               <BarList
                 items={a.byArea.map((d) => ({
                   id: d.id,
                   label: d.label,
                   value: d.hours,
-                  hint: formatPercent(d.share),
+                  hint: formatPercent(d.share, locale),
                 }))}
                 format="hours"
               />

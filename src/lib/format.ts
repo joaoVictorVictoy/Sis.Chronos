@@ -1,25 +1,47 @@
-export const APP_TIMEZONE = "America/Sao_Paulo";
-export const APP_LOCALE = "pt-BR";
+import type { Locale } from "@/lib/i18n/config";
 
-const brl = new Intl.NumberFormat(APP_LOCALE, { style: "currency", currency: "BRL" });
-const pct = new Intl.NumberFormat(APP_LOCALE, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const num = new Intl.NumberFormat(APP_LOCALE, { maximumFractionDigits: 2 });
-const date = new Intl.DateTimeFormat(APP_LOCALE, {
-  timeZone: APP_TIMEZONE,
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-const dateTime = new Intl.DateTimeFormat(APP_LOCALE, {
-  timeZone: APP_TIMEZONE,
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  hourCycle: "h23",
-});
+export const APP_TIMEZONE = "America/Sao_Paulo";
+export const APP_LOCALE: Locale = "pt-BR";
+
+type Formatters = {
+  brl: Intl.NumberFormat;
+  pct: Intl.NumberFormat;
+  num: Intl.NumberFormat;
+  date: Intl.DateTimeFormat;
+  dateTime: Intl.DateTimeFormat;
+};
+
+const FORMATTERS_CACHE = new Map<Locale, Formatters>();
+
+function getFormatters(locale: Locale = APP_LOCALE): Formatters {
+  const existing = FORMATTERS_CACHE.get(locale);
+  if (existing) return existing;
+
+  const created: Formatters = {
+    brl: new Intl.NumberFormat(locale, { style: "currency", currency: "BRL" }),
+    pct: new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    num: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
+    date: new Intl.DateTimeFormat(locale, {
+      timeZone: APP_TIMEZONE,
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }),
+    dateTime: new Intl.DateTimeFormat(locale, {
+      timeZone: APP_TIMEZONE,
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      hourCycle: "h23",
+    }),
+  };
+
+  FORMATTERS_CACHE.set(locale, created);
+  return created;
+}
 
 const timeOnly = new Intl.DateTimeFormat(APP_LOCALE, {
   timeZone: APP_TIMEZONE,
@@ -29,17 +51,17 @@ const timeOnly = new Intl.DateTimeFormat(APP_LOCALE, {
   hourCycle: "h23",
 });
 
-export function formatCurrency(value: number | null | undefined): string {
-  return brl.format(value ?? 0);
+export function formatCurrency(value: number | null | undefined, locale: Locale = APP_LOCALE): string {
+  return getFormatters(locale).brl.format(value ?? 0);
 }
 
 /** Recebe fração (0,25 = 25%). */
-export function formatPercent(value: number | null | undefined): string {
-  return pct.format(value ?? 0);
+export function formatPercent(value: number | null | undefined, locale: Locale = APP_LOCALE): string {
+  return getFormatters(locale).pct.format(value ?? 0);
 }
 
-export function formatNumber(value: number | null | undefined): string {
-  return num.format(value ?? 0);
+export function formatNumber(value: number | null | undefined, locale: Locale = APP_LOCALE): string {
+  return getFormatters(locale).num.format(value ?? 0);
 }
 
 /** Horas decimais → "7h30". */
@@ -56,18 +78,18 @@ export function formatHours(hours: number | null | undefined): string {
  * Datas "puras" (coluna `date`, formato aaaa-mm-dd) são formatadas sem
  * conversão de fuso para não "voltar um dia".
  */
-export function formatDate(value: string | Date | null | undefined): string {
+export function formatDate(value: string | Date | null | undefined, locale: Locale = APP_LOCALE): string {
   if (!value) return "";
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [y, m, d] = value.split("-");
-    return `${d}/${m}/${y}`;
+    return locale === "en-US" ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
   }
-  return date.format(typeof value === "string" ? new Date(value) : value);
+  return getFormatters(locale).date.format(typeof value === "string" ? new Date(value) : value);
 }
 
-export function formatDateTime(value: string | Date | null | undefined): string {
+export function formatDateTime(value: string | Date | null | undefined, locale: Locale = APP_LOCALE): string {
   if (!value) return "";
-  return dateTime.format(typeof value === "string" ? new Date(value) : value);
+  return getFormatters(locale).dateTime.format(typeof value === "string" ? new Date(value) : value);
 }
 
 export function formatTime24(value: string | Date | null | undefined): string {

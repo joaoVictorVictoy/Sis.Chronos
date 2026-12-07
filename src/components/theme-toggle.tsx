@@ -3,12 +3,13 @@
 import { useSyncExternalStore } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useI18n } from "@/components/i18n-provider";
 import { cn } from "@/lib/utils";
 
 const OPTIONS = [
-  { value: "light", label: "Claro", icon: SunIcon },
-  { value: "dark", label: "Escuro", icon: MoonIcon },
-  { value: "system", label: "Sistema", icon: MonitorIcon },
+  { value: "light", key: "light", icon: SunIcon },
+  { value: "dark", key: "dark", icon: MoonIcon },
+  { value: "system", key: "system", icon: MonitorIcon },
 ] as const;
 
 // O tema salvo só existe no navegador: no servidor renderiza um placeholder
@@ -21,13 +22,15 @@ const isServer = () => false;
 /** Alterna claro/escuro/sistema. */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const { dict } = useI18n();
   const mounted = useSyncExternalStore(subscribeNever, isClient, isServer);
   if (!mounted) return <div className="h-8 w-full rounded-lg bg-muted/40" aria-hidden />;
 
   return (
-    <div role="radiogroup" aria-label="Tema" className="flex rounded-lg border bg-muted/40 p-0.5">
+    <div role="radiogroup" aria-label={dict.theme.ariaLabel} className="flex rounded-lg border bg-muted/40 p-0.5">
       {OPTIONS.map((option) => {
         const Icon = option.icon;
+        const label = dict.theme[option.key];
         const active = theme === option.value;
         return (
           <button
@@ -35,7 +38,7 @@ export function ThemeToggle() {
             type="button"
             role="radio"
             aria-checked={active}
-            title={option.label}
+            title={label}
             onClick={() => setTheme(option.value)}
             className={cn(
               "flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors",
@@ -43,7 +46,7 @@ export function ThemeToggle() {
             )}
           >
             <Icon className="size-3.5" />
-            <span className="sr-only sm:not-sr-only">{option.label}</span>
+            <span className="sr-only sm:not-sr-only">{label}</span>
           </button>
         );
       })}

@@ -4,7 +4,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PERIOD_LABELS, type PeriodPreset } from "@/lib/periods";
+import { useI18n } from "@/components/i18n-provider";
+import type { PeriodPreset } from "@/lib/periods";
 import { cn } from "@/lib/utils";
 
 const PRESETS: PeriodPreset[] = ["mes-atual", "mes-anterior", "trimestre", "ano"];
@@ -13,6 +14,15 @@ export function PeriodFilter({ preset, from, to }: { preset: PeriodPreset; from:
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const { dict } = useI18n();
+  const p = dict.dashboard.periods;
+  const presetLabels: Record<PeriodPreset, string> = {
+    "mes-atual": p.currentMonth,
+    "mes-anterior": p.previousMonth,
+    trimestre: p.quarter,
+    ano: p.year,
+    personalizado: p.custom,
+  };
   const [custom, setCustom] = useState({ de: from, ate: to });
   const [open, setOpen] = useState(preset === "personalizado");
 
@@ -38,7 +48,7 @@ export function PeriodFilter({ preset, from, to }: { preset: PeriodPreset; from:
             go({ periodo: item, de: "", ate: "" });
           }}
         >
-          {PERIOD_LABELS[item]}
+          {presetLabels[item]}
         </Button>
       ))}
       <Button
@@ -47,7 +57,7 @@ export function PeriodFilter({ preset, from, to }: { preset: PeriodPreset; from:
         variant={preset === "personalizado" ? "default" : "outline"}
         onClick={() => setOpen((v) => !v)}
       >
-        Personalizado
+        {p.custom}
       </Button>
 
       <div className={cn("flex flex-wrap items-center gap-2", open ? "" : "hidden")}>
@@ -56,22 +66,22 @@ export function PeriodFilter({ preset, from, to }: { preset: PeriodPreset; from:
           value={custom.de}
           onChange={(e) => setCustom((c) => ({ ...c, de: e.target.value }))}
           className="w-auto"
-          aria-label="Data inicial"
+          aria-label={p.from}
         />
-        <span className="text-sm text-muted-foreground">até</span>
+        <span className="text-sm text-muted-foreground">{p.to.toLowerCase()}</span>
         <Input
           type="date"
           value={custom.ate}
           onChange={(e) => setCustom((c) => ({ ...c, ate: e.target.value }))}
           className="w-auto"
-          aria-label="Data final"
+          aria-label={p.to}
         />
         <Button
           type="button"
           size="sm"
           onClick={() => go({ periodo: "personalizado", de: custom.de, ate: custom.ate })}
         >
-          Aplicar
+          {p.apply}
         </Button>
       </div>
     </div>

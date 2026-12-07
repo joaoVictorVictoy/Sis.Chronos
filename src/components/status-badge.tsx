@@ -1,6 +1,9 @@
+"use client";
+
 import { AlertTriangleIcon, CheckCircle2Icon, OctagonAlertIcon } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
 import { cn } from "@/lib/utils";
-import { HEALTH_LABELS, type HealthStatus } from "@/lib/profitability";
+import type { HealthStatus } from "@/lib/profitability";
 
 const STYLES: Record<HealthStatus, string> = {
   saudavel: "border-[--viz-good] text-[--viz-good] bg-[color-mix(in_oklch,var(--viz-good),transparent_88%)]",
@@ -16,6 +19,7 @@ const ICONS: Record<HealthStatus, React.ComponentType<{ className?: string }>> =
 
 /** Status sempre com ícone + texto: a cor nunca carrega o significado sozinha. */
 export function StatusBadge({ status, className }: { status: HealthStatus; className?: string }) {
+  const { dict } = useI18n();
   const Icon = ICONS[status];
   return (
     <span
@@ -26,7 +30,7 @@ export function StatusBadge({ status, className }: { status: HealthStatus; class
       )}
     >
       <Icon className="size-3 shrink-0" />
-      {HEALTH_LABELS[status]}
+      {dict.common.health[status]}
     </span>
   );
 }

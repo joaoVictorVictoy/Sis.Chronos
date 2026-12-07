@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormAlert, SubmitButton } from "@/components/form";
+import { useI18n } from "@/components/i18n-provider";
 import { initialActionState, type ActionState } from "@/lib/actions";
 import type { ActivityOption, AreaOption, ClientAreaOption, ClientOption, ContractOption } from "./page";
 import { createTimeEntryAction } from "./actions";
@@ -70,6 +71,8 @@ export function TimerCard({
   onSuccess,
   showBillable = true,
 }: TimerCardProps) {
+  const { dict } = useI18n();
+  const te = dict.timeEntries;
   const raw = useSyncExternalStore(subscribeTimer, getTimerSnapshot, getTimerServerSnapshot);
   const timer = useMemo(() => parseTimer(raw), [raw]);
   const [now, setNow] = useState(() => Date.now());
@@ -144,12 +147,12 @@ export function TimerCard({
               onClick={() => saveTimer({ ...timer, elapsed: seconds, startedAt: null })}
             >
               <PauseIcon />
-              Pausar
+              {te.pauseTimer}
             </Button>
           ) : (
             <Button type="button" onClick={() => saveTimer({ ...timer, startedAt: Date.now() })}>
               <PlayIcon />
-              {seconds > 0 ? "Retomar" : "Iniciar"}
+              {seconds > 0 ? te.resumeTimer : te.startTimer}
             </Button>
           )}
           <Button
@@ -162,7 +165,7 @@ export function TimerCard({
             }}
           >
             <SquareIcon />
-            Parar e lançar
+            {te.finishAndSave}
           </Button>
           {seconds > 0 ? (
             <Button
@@ -173,7 +176,7 @@ export function TimerCard({
                 if (isControlledDescription) onDescriptionChange?.("");
               }}
             >
-              Descartar
+              {te.discardTimer}
             </Button>
           ) : null}
         </div>
@@ -203,7 +206,7 @@ export function TimerCard({
 
         <div className="grid gap-1.5 min-w-0">
           <div className="flex h-5 items-center min-w-0">
-            <Label htmlFor={`${idPrefix}description`}>Descrição</Label>
+            <Label htmlFor={`${idPrefix}description`}>{te.descriptionLabel}</Label>
           </div>
           <div className="flex gap-2">
             <Input
@@ -212,10 +215,10 @@ export function TimerCard({
               className="h-9"
               value={currentDescription}
               onChange={(e) => handleDescriptionChange(e.target.value)}
-              placeholder="No que você está trabalhando"
+              placeholder={te.descriptionPlaceholder}
             />
             <SubmitButton variant="outline" className="h-9 shrink-0" pending={isPending}>
-              Lançar
+              {dict.common.save}
             </SubmitButton>
           </div>
         </div>

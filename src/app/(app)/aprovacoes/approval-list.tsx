@@ -6,12 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NativeCheckbox } from "@/components/native-select";
 import { FormAlert, SubmitButton } from "@/components/form";
+import { useI18n } from "@/components/i18n-provider";
 import { initialActionState, type ActionState } from "@/lib/actions";
 import { formatDate, formatHours } from "@/lib/format";
 import type { PendingEntry } from "./page";
 import { reviewTimeEntriesAction } from "../apontamentos/actions";
 
 export function ApprovalList({ entries }: { entries: PendingEntry[] }) {
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
   const [selected, setSelected] = useState<string[]>([]);
   const [state, formAction] = useActionState(async (prev: ActionState, formData: FormData) => {
     const res = await reviewTimeEntriesAction(prev, formData);
@@ -45,17 +48,21 @@ export function ApprovalList({ entries }: { entries: PendingEntry[] }) {
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid flex-1 gap-1.5">
           <label htmlFor="comment" className="text-sm font-medium">
-            Comentário (opcional, útil ao rejeitar)
+            {isEn ? "Comment (optional, useful when rejecting)" : "Comentário (opcional, útil ao rejeitar)"}
           </label>
-          <Input id="comment" name="comment" placeholder="Ex.: lançar no contrato correto" />
+          <Input
+            id="comment"
+            name="comment"
+            placeholder={isEn ? "e.g., log under the right contract" : "Ex.: lançar no contrato correto"}
+          />
         </div>
         <SubmitButton name="status" value="aprovado">
           <CheckIcon />
-          Aprovar selecionados
+          {dict.approvals.approveSelected}
         </SubmitButton>
         <SubmitButton name="status" value="rejeitado" variant="outline">
           <XIcon />
-          Rejeitar
+          {dict.approvals.reject}
         </SubmitButton>
       </div>
 
@@ -63,13 +70,13 @@ export function ApprovalList({ entries }: { entries: PendingEntry[] }) {
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">
-              <NativeCheckbox checked={allSelected} onChange={toggleAll} aria-label="Selecionar todos" />
+              <NativeCheckbox checked={allSelected} onChange={toggleAll} aria-label={dict.approvals.selectAll} />
             </TableHead>
-            <TableHead>Colaborador</TableHead>
-            <TableHead>Data</TableHead>
-            <TableHead>Cliente / contrato</TableHead>
-            <TableHead>Atividade</TableHead>
-            <TableHead className="text-right">Horas</TableHead>
+            <TableHead>{dict.common.employee}</TableHead>
+            <TableHead>{dict.common.date}</TableHead>
+            <TableHead>{dict.dashboard.clientsPanel.colClientContract}</TableHead>
+            <TableHead>{dict.common.activity}</TableHead>
+            <TableHead className="text-right">{dict.common.hours}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -79,11 +86,11 @@ export function ApprovalList({ entries }: { entries: PendingEntry[] }) {
                 <NativeCheckbox
                   checked={activeSelected.includes(entry.id)}
                   onChange={() => toggle(entry.id)}
-                  aria-label={`Selecionar apontamento de ${entry.employees?.full_name ?? ""}`}
+                  aria-label={`${isEn ? "Select entry by" : "Selecionar apontamento de"} ${entry.employees?.full_name ?? ""}`}
                 />
               </TableCell>
               <TableCell className="font-medium">{entry.employees?.full_name ?? "—"}</TableCell>
-              <TableCell>{formatDate(entry.entry_date)}</TableCell>
+              <TableCell>{formatDate(entry.entry_date, locale)}</TableCell>
               <TableCell>
                 {entry.contracts ? (
                   <>
@@ -95,12 +102,12 @@ export function ApprovalList({ entries }: { entries: PendingEntry[] }) {
                 ) : entry.clients ? (
                   <span className="block">{entry.clients.trade_name || entry.clients.legal_name}</span>
                 ) : (
-                  <span className="text-muted-foreground">Interno</span>
+                  <span className="text-muted-foreground">{dict.common.internal}</span>
                 )}
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {entry.activities?.name}
-                {entry.billable ? "" : " (não faturável)"}
+                {entry.billable ? "" : ` (${dict.common.nonBillable.toLowerCase()})`}
                 {entry.description ? <span className="block text-xs">{entry.description}</span> : null}
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatHours(entry.minutes / 60)}</TableCell>

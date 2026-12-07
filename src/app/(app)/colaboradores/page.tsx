@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { NewEmployeeForm, EmployeesTable, type EmployeeRow } from "./employees-client";
 import { EmployeeLeavesManager } from "./employee-leaves-manager";
@@ -9,7 +10,11 @@ import type { LeaveRecord } from "../minhas-analises/leaves-dialog";
 export const metadata = { title: "Colaboradores | Apontamento" };
 
 export default async function EmployeesPage() {
-  const { tenant, profile } = await requireRole(["admin", "gestor"]);
+  const [{ tenant, profile }, { locale, dict }] = await Promise.all([
+    requireRole(["admin", "gestor"]),
+    getServerI18n(),
+  ]);
+  const isEn = locale === "en-US";
   const supabase = await createClient();
 
   const [{ data: employeesData }, { data: leavesData }] = await Promise.all([
@@ -35,15 +40,21 @@ export default async function EmployeesPage() {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Colaboradores"
-        description="Quem aponta horas. O custo hora vigente é usado para calcular a rentabilidade dos contratos."
+        title={dict.pages.employees.title}
+        description={
+          isEn
+            ? "People who log hours. The active hourly cost is used to calculate contract profitability."
+            : "Quem aponta horas. O custo hora vigente é usado para calcular a rentabilidade dos contratos."
+        }
       />
 
       <Card>
         <CardHeader>
-          <CardTitle>Novo colaborador</CardTitle>
+          <CardTitle>{dict.pages.employees.newEmployee}</CardTitle>
           <CardDescription>
-            Cadastre a pessoa e depois defina áreas, custo e acesso ao sistema na página dela.
+            {isEn
+              ? "Register the team member, then set practice areas, cost, and system access on their profile page."
+              : "Cadastre a pessoa e depois defina áreas, custo e acesso ao sistema na página dela."}
           </CardDescription>
         </CardHeader>
         <CardContent>

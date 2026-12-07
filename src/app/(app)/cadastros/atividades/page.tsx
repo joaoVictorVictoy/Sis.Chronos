@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/database.types";
 import { ActivitiesTable, ActivityForm } from "./activities-client";
@@ -9,7 +10,11 @@ import { ActivitiesTable, ActivityForm } from "./activities-client";
 export const metadata = { title: "Atividades | Apontamento" };
 
 export default async function ActivitiesPage() {
-  const { profile } = await requireRole(["admin", "gestor", "colaborador"]);
+  const [{ profile }, { locale, dict }] = await Promise.all([
+    requireRole(["admin", "gestor", "colaborador"]),
+    getServerI18n(),
+  ]);
+  const isEn = locale === "en-US";
   const canManage = profile.role === "admin" || profile.role === "gestor";
   const supabase = await createClient();
 
@@ -36,18 +41,22 @@ export default async function ActivitiesPage() {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Atividades"
-        description="Atividades vinculadas aos Clientes e às Áreas de consultoria. A marcação faturável alimenta os relatórios de produtividade."
+        title={dict.pages.activities.title}
+        description={
+          isEn
+            ? "Activities linked to Clients and Practice Areas. Billable flags feed productivity reports."
+            : "Atividades vinculadas aos Clientes e às Áreas de consultoria. A marcação faturável alimenta os relatórios de produtividade."
+        }
       />
 
       {areaOptions.length === 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>Cadastre uma área primeiro</CardTitle>
+            <CardTitle>{isEn ? "Register an area first" : "Cadastre uma área primeiro"}</CardTitle>
             <CardDescription>
-              Atividades pertencem a uma área de atuação.{" "}
+              {isEn ? "Activities belong to a practice area. " : "Atividades pertencem a uma área de atuação. "}
               <Link href="/cadastros/areas" className="font-medium text-foreground underline">
-                Cadastrar áreas
+                {isEn ? "Register areas" : "Cadastrar áreas"}
               </Link>
               .
             </CardDescription>
@@ -56,8 +65,12 @@ export default async function ActivitiesPage() {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Nova atividade</CardTitle>
-            <CardDescription>Ex.: BPO Financeiro, Planejamento Estratégico, Levantamento de informações.</CardDescription>
+            <CardTitle>{isEn ? "New activity" : "Nova atividade"}</CardTitle>
+            <CardDescription>
+              {isEn
+                ? "e.g., Financial BPO, Strategic Planning, Discovery Workshop."
+                : "Ex.: BPO Financeiro, Planejamento Estratégico, Levantamento de informações."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ActivityForm

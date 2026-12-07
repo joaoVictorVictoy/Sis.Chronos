@@ -41,6 +41,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { StatusBadge } from "@/components/status-badge";
 import { EmptyState } from "@/components/page-header";
+import { useI18n } from "@/components/i18n-provider";
+import { interpolate } from "@/lib/i18n";
 import { formatCurrency, formatDate, formatHours, formatPercent } from "@/lib/format";
 import type { ClientHoursReport, ClientHoursSummary, ClientHoursEntry } from "@/lib/server/metrics.types";
 
@@ -94,6 +96,8 @@ export function ClientHoursView({
   canSeeCosts?: boolean;
   initialClientId?: string;
 }) {
+  const { locale, dict } = useI18n();
+  const ch = dict.dashboard.clientHours;
   const clients = report.clients;
 
   // Síntese consolidada de todos os clientes (Visão Geral da Empresa)
@@ -853,7 +857,7 @@ export function ClientHoursView({
     return (
       <Card>
         <CardContent className="py-12">
-          <EmptyState>Nenhum cliente cadastrado no sistema.</EmptyState>
+          <EmptyState>{ch.noClientsRegistered}</EmptyState>
         </CardContent>
       </Card>
     );
@@ -868,9 +872,9 @@ export function ClientHoursView({
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-1 text-xs font-medium">
               <ClockIcon className="size-3.5 text-primary" />
-              Horas Consolidadas
+              {ch.consolidatedHours}
               {isAnyFilterActive && (
-                <span className="text-[10px] text-primary font-normal">(Filtrado)</span>
+                <span className="text-[10px] text-primary font-normal">{ch.filtered}</span>
               )}
             </CardDescription>
             <CardTitle className="text-3xl font-bold tabular-nums">
@@ -878,11 +882,11 @@ export function ClientHoursView({
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground flex items-center justify-between">
-            <span>{metrics.hours.toFixed(1)}h decimais</span>
+            <span>{interpolate(ch.decimalHours, { hours: metrics.hours.toFixed(1) })}</span>
             {isAnyFilterActive && (
               <span className="font-medium text-foreground">
-                {formatPercent(selectedClient.totalMinutes > 0 ? metrics.minutes / selectedClient.totalMinutes : 0)}{" "}
-                {selectedClient.id === ALL_CLIENTS_ID ? "do total geral" : "do cliente"}
+                {formatPercent(selectedClient.totalMinutes > 0 ? metrics.minutes / selectedClient.totalMinutes : 0, locale)}{" "}
+                {selectedClient.id === ALL_CLIENTS_ID ? ch.ofOverallTotal : ch.ofClient}
               </span>
             )}
           </CardContent>
@@ -892,39 +896,41 @@ export function ClientHoursView({
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-1 text-xs font-medium">
               <CheckCircle2Icon className="size-3.5 text-[--viz-good]" />
-              Horas Faturáveis
+              {ch.billableHours}
             </CardDescription>
             <CardTitle className="text-3xl font-bold tabular-nums text-[--viz-good]">
               {formatHours(metrics.billableHours)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            {formatPercent(metrics.billableShare)} de aproveitamento faturável
+            {interpolate(ch.billableUtilization, { pct: formatPercent(metrics.billableShare, locale) })}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium">Horas Não Faturáveis</CardDescription>
+            <CardDescription className="text-xs font-medium">{ch.nonBillableHours}</CardDescription>
             <CardTitle className="text-3xl font-bold tabular-nums text-muted-foreground">
               {formatHours(metrics.nonBillableHours)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            {formatPercent(1 - metrics.billableShare)} internas / não cobradas
+            {interpolate(ch.nonBillableDesc, { pct: formatPercent(1 - metrics.billableShare, locale) })}
           </CardContent>
         </Card>
 
         {canSeeCosts ? (
           <Card>
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium">Custo da Equipe</CardDescription>
+              <CardDescription className="text-xs font-medium">{ch.teamCost}</CardDescription>
               <CardTitle className="text-3xl font-bold tabular-nums">
-                {formatCurrency(metrics.cost)}
+                {formatCurrency(metrics.cost, locale)}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              {metrics.hours > 0 ? `Custo médio ${formatCurrency(metrics.cost / metrics.hours)}/h` : "—"}
+              {metrics.hours > 0
+                ? interpolate(ch.avgCostPerHour, { rate: formatCurrency(metrics.cost / metrics.hours, locale) })
+                : "—"}
             </CardContent>
           </Card>
         ) : (
@@ -932,17 +938,17 @@ export function ClientHoursView({
             <CardHeader className="pb-2">
               <CardDescription className="flex items-center gap-1 text-xs font-medium">
                 <UsersIcon className="size-3.5 text-primary" />
-                Equipe e Lançamentos
+                {ch.teamAndEntries}
               </CardDescription>
               <CardTitle className="text-3xl font-bold tabular-nums">
                 {metrics.employeesCount}{" "}
                 <span className="text-lg font-normal text-muted-foreground">
-                  {metrics.employeesCount === 1 ? "membro" : "membros"}
+                  {metrics.employeesCount === 1 ? ch.memberSingular : ch.memberPlural}
                 </span>
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              {filteredEntries.length} lançamentos considerados
+              {interpolate(ch.entriesConsidered, { count: filteredEntries.length })}
             </CardContent>
           </Card>
         )}
@@ -956,19 +962,15 @@ export function ClientHoursView({
               <BriefcaseIcon className="size-5 text-primary" />
               <CardTitle className="text-xl">
                 {selectedClient.id === ALL_CLIENTS_ID
-                  ? "Horas Apontadas - Geral (Todos os Clientes)"
-                  : `Horas Apontadas - ${selectedClient.name}`}
+                  ? ch.titleAll
+                  : interpolate(ch.titleClient, { name: selectedClient.name })}
               </CardTitle>
               <Badge variant="outline" className="ml-1 text-xs font-normal">
                 {report.period.label}
               </Badge>
               <InfoTooltip
                 side="right"
-                text={
-                  selectedClient.id === ALL_CLIENTS_ID
-                    ? "Consolidação geral de apontamentos de toda a empresa com visão por Área de Atuação, Atividade e Colaborador."
-                    : "Consolidação dinâmica de apontamentos por cliente com visão por Área de Atuação, Atividade e Colaborador."
-                }
+                text={dict.dashboard.tabs.tooltipClientHours}
               />
             </div>
 
@@ -979,29 +981,25 @@ export function ClientHoursView({
                   render={
                     <Button variant="outline" size="sm" className="gap-1.5 shadow-xs">
                       <DownloadIcon className="size-4" />
-                      {selectedClient.id === ALL_CLIENTS_ID
-                        ? "Exportar Extrato Geral"
-                        : "Exportar Extrato do Cliente"}
+                      {selectedClient.id === ALL_CLIENTS_ID ? ch.exportAll : ch.exportClient}
                     </Button>
                   }
                 />
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>
-                    {selectedClient.id === ALL_CLIENTS_ID
-                      ? "Extrato Geral (Todos os Clientes)"
-                      : `Extrato de ${selectedClient.name}`}
+                    {selectedClient.id === ALL_CLIENTS_ID ? ch.allClientsName : selectedClient.name}
                   </DropdownMenuLabel>
                   <DropdownMenuItem render={<a href={exportUrl("xlsx")} download />}>
                     <FileSpreadsheetIcon className="size-4" />
-                    Excel (.xlsx)
+                    {dict.common.excelLabel}
                   </DropdownMenuItem>
                   <DropdownMenuItem render={<a href={exportUrl("csv")} download />}>
                     <SheetIcon className="size-4" />
-                    CSV (abre no Excel)
+                    {dict.common.csvLabel}
                   </DropdownMenuItem>
                   <DropdownMenuItem render={<a href={exportUrl("pdf")} download />}>
                     <FileTextIcon className="size-4" />
-                    PDF
+                    {dict.common.pdfLabel}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1013,7 +1011,7 @@ export function ClientHoursView({
                   nativeButton={false}
                   render={<Link href="/clientes" />}
                 >
-                  Ver todos os clientes
+                  {ch.viewAllClients}
                 </Button>
               ) : (
                 <Button
@@ -1022,7 +1020,7 @@ export function ClientHoursView({
                   nativeButton={false}
                   render={<Link href={`/clientes/${selectedClient.id}`} />}
                 >
-                  Ver cadastro do cliente
+                  {ch.viewClientRecord}
                 </Button>
               )}
             </div>
@@ -1030,11 +1028,11 @@ export function ClientHoursView({
         </CardHeader>
 
         <CardContent className="grid gap-4 pt-0">
-          {/* Seletor dropdown e atalhos */}
+          {/* Seletor dropdown */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="w-full sm:w-80">
               <label htmlFor="client-select" className="mb-1 block text-xs font-medium text-muted-foreground">
-                Selecione o Cliente:
+                {ch.selectClient}
               </label>
               <select
                 id="client-select"
@@ -1043,12 +1041,12 @@ export function ClientHoursView({
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-colors focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring font-medium"
               >
                 <option value={ALL_CLIENTS_ID}>
-                  🌐 Geral (Todos os Clientes) ({formatHours(allClientsSummary.totalHours)})
+                  🌐 {ch.allClientsName} ({formatHours(allClientsSummary.totalHours)})
                 </option>
-                <optgroup label="Clientes Individuais">
+                <optgroup label={ch.individualClients}>
                   {clients.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} {c.totalHours > 0 ? `(${formatHours(c.totalHours)})` : "(sem horas no mês)"}
+                      {c.name} {c.totalHours > 0 ? `(${formatHours(c.totalHours)})` : ch.noHoursInMonth}
                     </option>
                   ))}
                 </optgroup>
@@ -1063,10 +1061,13 @@ export function ClientHoursView({
         <Card className="py-8">
           <CardContent className="flex flex-col items-center justify-center text-center">
             <ClockIcon className="mb-3 size-10 text-muted-foreground/40" />
-            <h3 className="text-base font-semibold">Nenhum apontamento no período selecionado</h3>
+            <h3 className="text-base font-semibold">{ch.noEntriesInPeriodTitle}</h3>
             <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              Não foram registradas horas para <strong className="text-foreground">{selectedClient.name}</strong>{" "}
-              entre {formatDate(report.period.from)} e {formatDate(report.period.to)}.
+              {interpolate(ch.noEntriesInPeriodDesc, {
+                name: selectedClient.name,
+                from: formatDate(report.period.from, locale),
+                to: formatDate(report.period.to, locale),
+              })}
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               Utilize o filtro de período no topo da página para consultar outros meses ou selecione outro cliente.

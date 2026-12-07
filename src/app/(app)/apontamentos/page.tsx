@@ -3,6 +3,7 @@ import { BellRingIcon, CalendarX2Icon } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireContext } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, todayISO } from "@/lib/format";
 import { startOfWeek, weekDays } from "@/lib/time";
@@ -56,8 +57,9 @@ export type TimeEntryWithEmployee = Tables<"time_entries"> & {
 };
 
 export default async function TimeEntriesPage({ searchParams }: PageProps<"/apontamentos">) {
-  const { semana, colaborador } = await searchParams;
-  const { tenant, profile, employeeId, employeeMonthlyHours } = await requireContext();
+  const [{ semana, colaborador }, { tenant, profile, employeeId, employeeMonthlyHours }, { locale, dict }] =
+    await Promise.all([searchParams, requireContext(), getServerI18n()]);
+  const isEn = locale === "en-US";
   const isManagerUser = profile.role === "admin" || profile.role === "gestor";
   const today = todayISO();
   const weekStart = startOfWeek(typeof semana === "string" && /^\d{4}-\d{2}-\d{2}$/.test(semana) ? semana : today);
@@ -67,13 +69,14 @@ export default async function TimeEntriesPage({ searchParams }: PageProps<"/apon
   if (!employeeId && !isManagerUser) {
     return (
       <div className="grid gap-6">
-        <PageHeader title="Apontamentos" />
+        <PageHeader title={dict.timeEntries.pageTitle} />
         <Card>
           <CardHeader>
-            <CardTitle>Sem cadastro de colaborador</CardTitle>
+            <CardTitle>{isEn ? "No team member record" : "Sem cadastro de colaborador"}</CardTitle>
             <CardDescription>
-              Seu login ainda não está vinculado a um colaborador, então não é possível apontar horas. Peça ao
-              administrador para vincular seu cadastro em Colaboradores.
+              {isEn
+                ? "Your login is not linked to a team member yet, so you cannot log hours. Ask an administrator to link your account in Team Members."
+                : "Seu login ainda não está vinculado a um colaborador, então não é possível apontar horas. Peça ao administrador para vincular seu cadastro em Colaboradores."}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -215,8 +218,12 @@ export default async function TimeEntriesPage({ searchParams }: PageProps<"/apon
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Apontamentos"
-        description="Lance suas horas selecionando Cliente, Área e Atividade. O contrato vigente é vinculado automaticamente."
+        title={dict.timeEntries.pageTitle}
+        description={
+          isEn
+            ? "Log your hours by selecting Client, Area, and Activity. Active contracts are linked automatically."
+            : "Lance suas horas selecionando Cliente, Área e Atividade. O contrato vigente é vinculado automaticamente."
+        }
         descriptionAsTooltip
       />
 
@@ -225,7 +232,15 @@ export default async function TimeEntriesPage({ searchParams }: PageProps<"/apon
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5 shrink-0">
               <BellRingIcon className="size-3.5" />
-              {missingDays.length} {missingDays.length === 1 ? "dia útil sem apontamento no mês" : "dias úteis sem apontamento no mês"}:
+              {missingDays.length}{" "}
+              {isEn
+                ? missingDays.length === 1
+                  ? "business day without entries this month"
+                  : "business days without entries this month"
+                : missingDays.length === 1
+                  ? "dia útil sem apontamento no mês"
+                  : "dias úteis sem apontamento no mês"}
+              :
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {missingDays.map((day) => (
@@ -233,10 +248,10 @@ export default async function TimeEntriesPage({ searchParams }: PageProps<"/apon
                   key={day}
                   href={`/apontamentos?semana=${day}`}
                   className="inline-flex items-center gap-1 rounded border border-border/70 bg-card hover:bg-muted px-2 py-0.5 font-medium transition-colors shadow-2xs"
-                  title="Clique para ir para a semana desta data"
+                  title={isEn ? "Click to go to this date's week" : "Clique para ir para a semana desta data"}
                 >
                   <CalendarX2Icon className="size-3 text-muted-foreground" />
-                  {formatDate(day)}
+                  {formatDate(day, locale)}
                 </Link>
               ))}
             </div>
@@ -258,9 +273,13 @@ export default async function TimeEntriesPage({ searchParams }: PageProps<"/apon
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Sem cadastro de colaborador vinculado</CardTitle>
+            <CardTitle>
+              {isEn ? "No linked team member record" : "Sem cadastro de colaborador vinculado"}
+            </CardTitle>
             <CardDescription>
-              Seu login não está vinculado a um colaborador, portanto você não pode lançar horas. A visualização das horas da equipe está disponível abaixo.
+              {isEn
+                ? "Your login is not linked to a team member, so you cannot log hours. Team hours are available below."
+                : "Seu login não está vinculado a um colaborador, portanto você não pode lançar horas. A visualização das horas da equipe está disponível abaixo."}
             </CardDescription>
           </CardHeader>
         </Card>

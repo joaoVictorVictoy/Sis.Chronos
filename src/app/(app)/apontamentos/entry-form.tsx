@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
 import { InfoTooltip } from "@/components/info-tooltip";
+import { useI18n } from "@/components/i18n-provider";
 import { initialActionState, type ActionState } from "@/lib/actions";
 import { TimeInput24h } from "@/components/time-input-24h";
 import type { ActivityOption, AreaOption, ClientAreaOption, ClientOption, ContractOption } from "./page";
@@ -61,6 +62,9 @@ export function CascadeSelectors({
   disabled,
   showBillable = true,
 }: CascadeSelectorsProps) {
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
+  const te = dict.timeEntries;
   const isControlledClient = controlledClientId !== undefined;
   const isControlledArea = controlledAreaId !== undefined;
   const isControlledActivity = controlledActivityId !== undefined;
@@ -240,11 +244,15 @@ export function CascadeSelectors({
       <div className="grid gap-1.5 min-w-0">
         <div className="flex h-5 items-center justify-between gap-1 min-w-0">
           <div className="flex items-center gap-1 shrink-0">
-            <Label htmlFor={clientIdAttr} className="shrink-0">Cliente</Label>
+            <Label htmlFor={clientIdAttr} className="shrink-0">{te.clientLabel}</Label>
             <button
               type="button"
               onClick={toggleClientSort}
-              title={`Organização atual: ${clientSortMode === "code" ? "por código (BNR)" : "por nome da empresa (A-Z)"}. Clique para alternar.`}
+              title={
+                isEn
+                  ? `Current sort: ${clientSortMode === "code" ? "by code (BNR)" : "by company name (A-Z)"}. Click to switch.`
+                  : `Organização atual: ${clientSortMode === "code" ? "por código (BNR)" : "por nome da empresa (A-Z)"}. Clique para alternar.`
+              }
               className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors px-1 py-0.5 rounded hover:bg-muted cursor-pointer shrink-0"
             >
               <ArrowUpDownIcon className="size-2.5" />
@@ -254,12 +262,14 @@ export function CascadeSelectors({
           {activeContract ? (
             <span
               className="text-[10px] text-muted-foreground truncate min-w-0 text-right"
-              title={`Contrato ativo vinculado: ${activeContract.name}`}
+              title={`${isEn ? "Linked active contract" : "Contrato ativo vinculado"}: ${activeContract.name}`}
             >
-              Contrato: {activeContract.name}
+              {dict.common.contract}: {activeContract.name}
             </span>
           ) : selectedClientId ? (
-            <span className="text-[10px] text-muted-foreground truncate min-w-0 text-right">Sem contrato</span>
+            <span className="text-[10px] text-muted-foreground truncate min-w-0 text-right">
+              {isEn ? "No contract" : "Sem contrato"}
+            </span>
           ) : null}
         </div>
         <NativeSelect
@@ -269,7 +279,7 @@ export function CascadeSelectors({
           onChange={(e) => handleClientChange(e.target.value)}
           disabled={disabled}
         >
-          <option value="">Sem cliente (interno)</option>
+          <option value="">{te.internalOption}</option>
           {sortedClients.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -281,7 +291,7 @@ export function CascadeSelectors({
       {/* 2. Área de Atuação */}
       <div className="grid gap-1.5 min-w-0">
         <div className="flex h-5 items-center min-w-0">
-          <Label htmlFor={areaIdAttr} className="truncate">Área de atuação</Label>
+          <Label htmlFor={areaIdAttr} className="truncate">{dict.nav.items.areas}</Label>
         </div>
         <NativeSelect
           id={areaIdAttr}
@@ -292,7 +302,11 @@ export function CascadeSelectors({
           required
         >
           <option value="" disabled>
-            {availableAreas.length === 0 ? "Nenhuma área associada" : "Selecione a área"}
+            {availableAreas.length === 0
+              ? isEn
+                ? "No linked area"
+                : "Nenhuma área associada"
+              : te.selectArea}
           </option>
           {availableAreas.map((area) => (
             <option key={area.id} value={area.id}>
@@ -305,7 +319,7 @@ export function CascadeSelectors({
       {/* 3. Atividade */}
       <div className="grid gap-1.5 min-w-0">
         <div className="flex h-5 items-center justify-between gap-1 min-w-0">
-          <Label htmlFor={activityIdAttr} className="truncate shrink-0">Atividade</Label>
+          <Label htmlFor={activityIdAttr} className="truncate shrink-0">{te.activityLabel}</Label>
           <QuickActivityDialog
             clients={clients}
             areas={availableAreas.length > 0 ? availableAreas : areas}
@@ -337,15 +351,19 @@ export function CascadeSelectors({
         >
           <option value="" disabled>
             {!safeAreaValue
-              ? "Selecione a área primeiro"
+              ? isEn
+                ? "Select an area first"
+                : "Selecione a área primeiro"
               : availableActivities.length === 0
-              ? "Nenhuma atividade nesta área"
-              : "Selecione a atividade"}
+                ? isEn
+                  ? "No activities in this area"
+                  : "Nenhuma atividade nesta área"
+                : te.selectActivity}
           </option>
           {availableActivities.map((act) => (
             <option key={act.id} value={act.id}>
               {act.name}
-              {showBillable && !act.billable ? " (não faturável)" : ""}
+              {showBillable && !act.billable ? ` (${dict.common.nonBillable.toLowerCase()})` : ""}
             </option>
           ))}
         </NativeSelect>
@@ -413,6 +431,9 @@ export function EntryForm({
   onSuccess,
   showBillable = true,
 }: EntryFormProps) {
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
+  const te = dict.timeEntries;
   const isControlledDescription = controlledDescription !== undefined;
   const isControlledEntryDate = controlledEntryDate !== undefined;
   const isControlledDuration = controlledDuration !== undefined;
@@ -494,7 +515,7 @@ export function EntryForm({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="grid gap-1.5 min-w-0">
           <div className="flex h-5 items-center min-w-0">
-            <Label htmlFor={`${idPrefix}entryDate`}>Data</Label>
+            <Label htmlFor={`${idPrefix}entryDate`}>{te.dateLabel}</Label>
           </div>
           <Input
             id={`${idPrefix}entryDate`}
@@ -530,8 +551,8 @@ export function EntryForm({
           <div className="grid grid-cols-2 gap-2 min-w-0">
             <div className="grid gap-1.5 min-w-0">
               <div className="flex h-5 items-center gap-1.5 min-w-0">
-                <Label htmlFor={`${idPrefix}startTime`}>Início (24h)</Label>
-                <InfoTooltip text="Formato 24h (ex.: 08:30)" />
+                <Label htmlFor={`${idPrefix}startTime`}>{te.startTimeLabel} (24h)</Label>
+                <InfoTooltip text={isEn ? "24h format (e.g., 08:30)" : "Formato 24h (ex.: 08:30)"} />
               </div>
               <TimeInput24h
                 id={`${idPrefix}startTime`}
@@ -547,8 +568,8 @@ export function EntryForm({
             </div>
             <div className="grid gap-1.5 min-w-0">
               <div className="flex h-5 items-center gap-1.5 min-w-0">
-                <Label htmlFor={`${idPrefix}endTime`}>Fim (24h)</Label>
-                <InfoTooltip text="Formato 24h (ex.: 18:00)" />
+                <Label htmlFor={`${idPrefix}endTime`}>{te.endTimeLabel} (24h)</Label>
+                <InfoTooltip text={isEn ? "24h format (e.g., 18:00)" : "Formato 24h (ex.: 18:00)"} />
               </div>
               <TimeInput24h
                 id={`${idPrefix}endTime`}
@@ -566,8 +587,10 @@ export function EntryForm({
         ) : (
           <div className="grid gap-1.5 min-w-0">
             <div className="flex h-5 items-center gap-1.5 min-w-0">
-              <Label htmlFor={`${idPrefix}duration`}>Duração</Label>
-              <InfoTooltip text="Formatos aceitos: 1:30, 1,5 ou 90m" />
+              <Label htmlFor={`${idPrefix}duration`}>{te.durationLabel}</Label>
+              <InfoTooltip
+                text={isEn ? "Accepted formats: 1:30, 1.5, or 90m" : "Formatos aceitos: 1:30, 1,5 ou 90m"}
+              />
             </div>
             <Input
               id={`${idPrefix}duration`}
@@ -585,24 +608,24 @@ export function EntryForm({
         )}
       </div>
 
-      <Field label="Descrição" htmlFor={`${idPrefix}description`} errors={state.fieldErrors?.description}>
+      <Field label={te.descriptionLabel} htmlFor={`${idPrefix}description`} errors={state.fieldErrors?.description}>
         <Input
           id={`${idPrefix}description`}
           name="description"
-          placeholder="O que foi feito no período"
+          placeholder={te.descriptionPlaceholder}
           value={currentDescription}
           onChange={(e) => handleDescriptionChange(e.target.value)}
         />
       </Field>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pending={isPending}>Lançar horas</SubmitButton>
+        <SubmitButton pending={isPending}>{dict.home.logHours}</SubmitButton>
         <button
           type="button"
           onClick={handleToggleInterval}
           className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          {currentUseInterval ? "Informar apenas a duração" : "Informar horário de início e fim (24h)"}
+          {currentUseInterval ? te.useDuration : te.useInterval}
         </button>
       </div>
     </form>

@@ -3,6 +3,7 @@ import { ExportMenu } from "@/components/export-menu";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllPages } from "@/lib/server/metrics";
 import { formatHours } from "@/lib/format";
@@ -23,7 +24,8 @@ export type PendingEntry = Tables<"time_entries"> & {
 };
 
 export default async function ApprovalsPage() {
-  await requireRole(["admin", "gestor"]);
+  const [, { locale, dict }] = await Promise.all([requireRole(["admin", "gestor"]), getServerI18n()]);
+  const isEn = locale === "en-US";
   const supabase = await createClient();
 
   const [pendingData, deletionData] = await Promise.all([
@@ -60,11 +62,19 @@ export default async function ApprovalsPage() {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Aprovações e Solicitações"
-        description="Gestão de apontamentos de horas. Revise novos lançamentos, correções solicitadas e pedidos de exclusão."
+        title={isEn ? "Approvals & Requests" : "Aprovações e Solicitações"}
+        description={
+          isEn
+            ? "Time entry management. Review new logs, requested corrections, and deletion requests."
+            : "Gestão de apontamentos de horas. Revise novos lançamentos, correções solicitadas e pedidos de exclusão."
+        }
         descriptionAsTooltip
       >
-        <ExportMenu dataset="apontamentos" label="Exportar apontamentos" scope="todos" />
+        <ExportMenu
+          dataset="apontamentos"
+          label={isEn ? "Export entries" : "Exportar apontamentos"}
+          scope="todos"
+        />
       </PageHeader>
 
       {/* Seção 1: Solicitações de Exclusão */}
@@ -72,22 +82,27 @@ export default async function ApprovalsPage() {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
-              <span>Solicitações de Exclusão</span>
+              <span>{dict.approvals.deletionRequestsTab}</span>
               {deletionRequests.length > 0 ? (
                 <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
-                  {deletionRequests.length} pendente(s) · {formatHours(totalDeletionMinutes / 60)}
+                  {deletionRequests.length} {isEn ? "pending" : "pendente(s)"} ·{" "}
+                  {formatHours(totalDeletionMinutes / 60)}
                 </span>
               ) : null}
               <InfoTooltip
                 side="right"
-                text="Apontamentos já aprovados cuja exclusão foi solicitada por colaboradores com justificativa."
+                text={
+                  isEn
+                    ? "Previously approved entries whose deletion was requested by team members with justification."
+                    : "Apontamentos já aprovados cuja exclusão foi solicitada por colaboradores com justificativa."
+                }
               />
             </CardTitle>
           </div>
         </CardHeader>
         <CardContent>
           {deletionRequests.length === 0 ? (
-            <EmptyState>Nenhuma solicitação de exclusão pendente. Tudo em conformidade.</EmptyState>
+            <EmptyState>{dict.approvals.noDeletionRequests}</EmptyState>
           ) : (
             <DeletionApprovalList requests={deletionRequests} />
           )}
@@ -99,17 +114,22 @@ export default async function ApprovalsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <span>
-              Apontamentos Pendentes · {entries.length} registro(s) ({formatHours(totalMinutes / 60)})
+              {dict.approvals.pendingEntriesTab} · {entries.length}{" "}
+              {isEn ? "record(s)" : "registro(s)"} ({formatHours(totalMinutes / 60)})
             </span>
             <InfoTooltip
               side="right"
-              text="Apontamentos aguardando aprovação ou corrigidos por colaboradores. Selecione os itens para aprovar ou rejeitar."
+              text={
+                isEn
+                  ? "Entries awaiting approval or updated by team members. Select items to approve or reject."
+                  : "Apontamentos aguardando aprovação ou corrigidos por colaboradores. Selecione os itens para aprovar ou rejeitar."
+              }
             />
           </CardTitle>
         </CardHeader>
         <CardContent>
           {entries.length === 0 ? (
-            <EmptyState>Nenhum apontamento pendente de revisão. Tudo revisado por aqui.</EmptyState>
+            <EmptyState>{dict.approvals.noPendingEntries}</EmptyState>
           ) : (
             <ApprovalList entries={entries} />
           )}

@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { BarChart3Icon, ClockIcon, TrendingDownIcon, UsersIcon } from "lucide-react";
 import { InfoTooltip } from "@/components/info-tooltip";
+import { useI18n } from "@/components/i18n-provider";
 import { ClientHoursView } from "./client-hours-view";
 import type { ClientHoursReport } from "@/lib/server/metrics.types";
 
@@ -29,6 +30,8 @@ export function DashboardViewTabs({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { dict } = useI18n();
+  const t = dict.dashboard.tabs;
 
   const urlKey = `${searchParams.get("aba") ?? ""}|${searchParams.get("cliente") ?? ""}`;
   const [lastUrlKey, setLastUrlKey] = useState(urlKey);
@@ -72,10 +75,10 @@ export function DashboardViewTabs({
   );
 
   const tooltipByTab: Record<DashboardTab, string> = {
-    rentabilidade: "Métricas financeiras, margem, reajustes e saúde por contrato.",
-    equipe: "Ocupação, utilização, média diária e distribuição de horas/custos da equipe.",
-    "horas-cliente": "Consolidação mensal e extrato detalhado de apontamentos por cliente.",
-    churn: "Análise de evasão, receita perdida (MRR) e histórico de contratos encerrados.",
+    rentabilidade: t.tooltipOverview,
+    equipe: t.tooltipTeam,
+    "horas-cliente": t.tooltipClientHours,
+    churn: t.tooltipChurn,
   };
 
   return (
@@ -92,7 +95,7 @@ export function DashboardViewTabs({
             }`}
           >
             <BarChart3Icon className="size-4" />
-            {canSeeCosts ? "Contratos & Margem" : "Visão Geral"}
+            {canSeeCosts ? t.overviewFinancial : t.overviewOperational}
           </button>
 
           <button
@@ -105,7 +108,7 @@ export function DashboardViewTabs({
             }`}
           >
             <UsersIcon className="size-4" />
-            Equipe & Produtividade
+            {t.team}
           </button>
 
           <button
@@ -118,7 +121,7 @@ export function DashboardViewTabs({
             }`}
           >
             <ClockIcon className="size-4" />
-            Horas por Cliente
+            {t.clientHours}
           </button>
 
           {churnContent ? (
@@ -132,7 +135,7 @@ export function DashboardViewTabs({
               }`}
             >
               <TrendingDownIcon className="size-4" />
-              Churn & Encerrados
+              {t.churn}
             </button>
           ) : null}
         </div>

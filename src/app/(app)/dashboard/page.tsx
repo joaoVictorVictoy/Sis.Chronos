@@ -6,6 +6,8 @@ import { InfoTooltip } from "@/components/info-tooltip";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { interpolate } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n/server";
 import { formatCurrency, formatHours, formatPercent, todayISO } from "@/lib/format";
 import { monthsInRange, resolvePeriod } from "@/lib/periods";
 import { buildAlerts } from "@/lib/alerts";
@@ -57,8 +59,12 @@ function Kpi({
 }
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
-  const params = await searchParams;
-  const { profile } = await requireRole(["admin", "gestor"]);
+  const [params, { profile }, { locale, dict }] = await Promise.all([
+    searchParams,
+    requireRole(["admin", "gestor"]),
+    getServerI18n(),
+  ]);
+  const d = dict.dashboard;
   const isAdmin = profile.role === "admin";
   const canSeeCosts = isAdmin || profile.can_view_costs;
 
@@ -74,11 +80,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const initialClientId = typeof params.cliente === "string" ? params.cliente : undefined;
 
   const today = todayISO();
-  const period = resolvePeriod(today, {
-    periodo: typeof params.periodo === "string" ? params.periodo : undefined,
-    de: typeof params.de === "string" ? params.de : undefined,
-    ate: typeof params.ate === "string" ? params.ate : undefined,
-  });
+  const period = resolvePeriod(
+    today,
+    {
+      periodo: typeof params.periodo === "string" ? params.periodo : undefined,
+      de: typeof params.de === "string" ? params.de : undefined,
+      ate: typeof params.ate === "string" ? params.ate : undefined,
+    },
+    locale,
+  );
 
   const report = await getProfitabilityReport(period);
   const [
@@ -119,6 +129,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     today,
     canManageContracts: isAdmin,
     canSeeCosts,
+    locale,
   });
 
   const byStatus = report.contracts.reduce<Record<HealthStatus, number>>(
@@ -214,13 +225,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   return (
     <div className="grid gap-6">
       <PageHeader
-        title={canSeeCosts ? "Rentabilidade" : "Visão Operacional"}
-        description={`${period.label} · ${report.contracts.length} contrato(s)`}
+        title={canSeeCosts ? d.titleFinancial : d.titleOperational}
+        description={`${period.label} · ${interpolate(d.contractsCount, { count: report.contracts.length })}`}
       >
         <div className="flex flex-wrap gap-2">
-          {canSeeCosts ? <ExportMenu dataset="rentabilidade" label="Exportar rentabilidade" /> : null}
-          <ExportMenu dataset="apontamentos" label="Apontamentos" scope="todos" />
-          <ExportMenu dataset="equipe" label="Equipe" />
+          {canSeeCosts ? <ExportMenu dataset="rentabilidade" label={d.exportProfitability} /> : null}
+          <ExportMenu dataset="apontamentos" label={d.exportEntries} scope="todos" />
+          <ExportMenu dataset="equipe" label={d.exportTeam} />
         </div>
       </PageHeader>
 
@@ -238,31 +249,41 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             {canSeeCosts ? (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Kpi
-                  label="Receita líquida"
-                  value={formatCurrency(totals.netRevenue)}
-                  hint={`Bruta ${formatCurrency(totals.revenue)} · impostos ${formatCurrency(totals.taxAmount)}`}
+                  label={d.kpis.netRevenue}
+                  value={formatCurrency(totals.netRevenue, locale)}
+                  hint={interpolate(d.kpis.netRevenueHint, {
+                    gross: formatCurrency(totals.revenue, locale),
+                    tax: formatCurrency(totals.taxAmount, locale),
+                  })}
                 />
                 <Kpi
-                  label="Custo total"
-                  value={formatCurrency(totals.totalCost)}
-                  hint={`Horas ${formatCurrency(totals.laborCost)} · extras ${formatCurrency(totals.expenseCost)}`}
+                  label={d.kpis.totalCost}
+                  value={formatCurrency(totals.totalCost, locale)}
+                  hint={interpolate(d.kpis.totalCostHint, {
+                    labor: formatCurrency(totals.laborCost, locale),
+                    extra: formatCurrency(totals.expenseCost, locale),
+                  })}
                 />
-                <Kpi label="Lucro" value={formatCurrency(totals.profit)}>
+                <Kpi label={d.kpis.profit} value={formatCurrency(totals.profit, locale)}>
                   <p className="flex items-center gap-1 text-xs text-muted-foreground">
                     {(totals.marginGapPoints ?? 0) >= 0 ? (
                       <TrendingUpIcon className="size-3 text-[--viz-good]" />
                     ) : (
                       <TrendingDownIcon className="size-3 text-[--viz-critical]" />
                     )}
-                    Margem {totals.realMargin === null ? "—" : formatPercent(totals.realMargin)} · meta{" "}
-                    {formatPercent(totals.desiredMargin)}
+                    {interpolate(d.kpis.marginLine, {
+                      real: totals.realMargin === null ? "—" : formatPercent(totals.realMargin, locale),
+                      target: formatPercent(totals.desiredMargin, locale),
+                    })}
                   </p>
                 </Kpi>
                 <Kpi
-                  label="Horas apontadas"
+                  label={d.kpis.hoursLogged}
                   value={formatHours(totals.hours)}
-                  hint={`${formatPercent(billableShare)} faturáveis · valor hora ${totals.effectiveHourlyRate === null ? "—" : formatCurrency(totals.effectiveHourlyRate)
-                    }`}
+                  hint={interpolate(d.kpis.hoursLoggedHint, {
+                    billable: formatPercent(billableShare, locale),
+                    rate: totals.effectiveHourlyRate === null ? "—" : formatCurrency(totals.effectiveHourlyRate, locale),
+                  })}
                 >
                   <div className="flex flex-wrap gap-1 pt-1">
                     {(Object.keys(byStatus) as HealthStatus[]).map((status) =>
@@ -270,7 +291,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                         <span key={status} className="flex items-center gap-1">
                           <StatusBadge status={status} />
                           <span className="text-xs text-muted-foreground">
-                            {byStatus[status]} {byStatus[status] === 1 ? "contrato" : "contratos"}
+                            {byStatus[status]}{" "}
+                            {byStatus[status] === 1 ? d.kpis.contractSingular : d.kpis.contractPlural}
                           </span>
                         </span>
                       ) : null,
@@ -281,24 +303,27 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Kpi
-                  label="Total de Horas Apontadas"
+                  label={d.kpis.totalHoursLogged}
                   value={formatHours(totals.hours)}
-                  hint={`${formatPercent(billableShare)} faturáveis`}
+                  hint={interpolate(d.kpis.billableSuffix, { pct: formatPercent(billableShare, locale) })}
                 />
                 <Kpi
-                  label="Horas Faturáveis"
+                  label={d.kpis.billableHours}
                   value={formatHours(totals.billableHours)}
-                  hint={`de ${formatHours(totals.hours)} apontadas`}
+                  hint={interpolate(d.kpis.ofLogged, { hours: formatHours(totals.hours) })}
                 />
                 <Kpi
-                  label="Utilização da Equipe"
-                  value={availableHours > 0 ? formatPercent(totalHours / availableHours) : "—"}
-                  hint={`${formatHours(totalHours)} de ${formatHours(availableHours)} disponíveis`}
+                  label={d.kpis.teamUtilization}
+                  value={availableHours > 0 ? formatPercent(totalHours / availableHours, locale) : "—"}
+                  hint={interpolate(d.kpis.ofAvailable, {
+                    logged: formatHours(totalHours),
+                    available: formatHours(availableHours),
+                  })}
                 />
                 <Kpi
-                  label="Contratos com Movimento"
+                  label={d.kpis.contractsWithActivity}
                   value={String(report.contracts.length)}
-                  hint="no período selecionado"
+                  hint={d.kpis.inSelectedPeriod}
                 />
               </div>
             )}
@@ -310,15 +335,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <div className="grid gap-6 xl:grid-cols-3">
                   <Card>
                     <CardHeader className="flex flex-row items-center gap-2">
-                      <CardTitle>Mais rentáveis</CardTitle>
-                      <InfoTooltip side="right" text="Maior lucro no período." />
+                      <CardTitle>{d.panels.mostProfitable}</CardTitle>
+                      <InfoTooltip side="right" text={d.panels.mostProfitableTooltip} />
                     </CardHeader>
                     <CardContent className="grid gap-2">
                       {ranking.slice(0, 5).map(({ row, profitability }) => {
                         const inner = (
                           <>
                             <span className="min-w-0 truncate font-medium">{row.client_name}</span>
-                            <span className="shrink-0 tabular-nums font-medium">{formatCurrency(profitability.profit)}</span>
+                            <span className="shrink-0 tabular-nums font-medium">
+                              {formatCurrency(profitability.profit, locale)}
+                            </span>
                           </>
                         );
                         return isAdmin ? (
@@ -340,14 +367,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                           </div>
                         );
                       })}
-                      {ranking.length === 0 ? <EmptyState>Sem dados.</EmptyState> : null}
+                      {ranking.length === 0 ? <EmptyState>{dict.common.noData}</EmptyState> : null}
                     </CardContent>
                   </Card>
 
                   <Card>
                     <CardHeader className="flex flex-row items-center gap-2">
-                      <CardTitle>Menores margens</CardTitle>
-                      <InfoTooltip side="right" text="Onde a meta está mais longe." />
+                      <CardTitle>{d.panels.lowestMargins}</CardTitle>
+                      <InfoTooltip side="right" text={d.panels.lowestMarginsTooltip} />
                     </CardHeader>
                     <CardContent className="grid gap-2">
                       {worstMargin.slice(0, 5).map(({ row, profitability }) => {
@@ -355,7 +382,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                           <>
                             <span className="min-w-0 truncate font-medium">{row.client_name}</span>
                             <span className="flex shrink-0 items-center gap-2">
-                              <span className="tabular-nums font-medium">{formatPercent(profitability.realMargin ?? 0)}</span>
+                              <span className="tabular-nums font-medium">
+                                {formatPercent(profitability.realMargin ?? 0, locale)}
+                              </span>
                               <StatusBadge status={profitability.status} />
                             </span>
                           </>
@@ -379,14 +408,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                           </div>
                         );
                       })}
-                      {worstMargin.length === 0 ? <EmptyState>Sem dados.</EmptyState> : null}
+                      {worstMargin.length === 0 ? <EmptyState>{dict.common.noData}</EmptyState> : null}
                     </CardContent>
                   </Card>
 
                   <Card>
                     <CardHeader className="flex flex-row items-center gap-2">
-                      <CardTitle>Sugestão de reajuste</CardTitle>
-                      <InfoTooltip side="right" text="Aumento necessário para atingir a margem desejada." />
+                      <CardTitle>{d.panels.adjustmentSuggestion}</CardTitle>
+                      <InfoTooltip side="right" text={d.panels.adjustmentTooltip} />
                     </CardHeader>
                     <CardContent className="grid gap-2">
                       {adjustments.map(({ row, adjustment, profitability }) => {
@@ -394,11 +423,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                           <>
                             <span className="flex min-w-0 items-center justify-between gap-2.5">
                               <span className="min-w-0 truncate font-medium">{row.client_name}</span>
-                              <span className="shrink-0 tabular-nums font-medium">+{formatPercent(adjustment ?? 0)}</span>
+                              <span className="shrink-0 tabular-nums font-medium">
+                                +{formatPercent(adjustment ?? 0, locale)}
+                              </span>
                             </span>
                             <span className="truncate text-xs text-muted-foreground">
-                              De {formatCurrency(profitability.revenue)} para{" "}
-                              {formatCurrency(profitability.revenue * (1 + (adjustment ?? 0)))} no período
+                              {interpolate(d.panels.adjustmentDetail, {
+                                from: formatCurrency(profitability.revenue, locale),
+                                to: formatCurrency(profitability.revenue * (1 + (adjustment ?? 0)), locale),
+                              })}
                             </span>
                           </>
                         );
@@ -422,7 +455,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                         );
                       })}
                       {adjustments.length === 0 ? (
-                        <EmptyState>Todos os contratos já cobrem a margem desejada.</EmptyState>
+                        <EmptyState>{d.panels.allCoverMargin}</EmptyState>
                       ) : null}
                     </CardContent>
                   </Card>
@@ -431,8 +464,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <div className="grid gap-6 xl:grid-cols-2">
                   <Card>
                     <CardHeader className="flex flex-row items-center gap-2">
-                      <CardTitle>Evolução mensal</CardTitle>
-                      <InfoTooltip side="right" text="Receita líquida, custo total e lucro nos últimos meses." />
+                      <CardTitle>{d.panels.monthlyEvolution}</CardTitle>
+                      <InfoTooltip side="right" text={d.panels.monthlyEvolutionTooltip} />
                     </CardHeader>
                     <CardContent>
                       <MonthlyResultChart data={evolution} />
@@ -441,8 +474,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
                   <Card>
                     <CardHeader className="flex flex-row items-center gap-2">
-                      <CardTitle>Margem da empresa</CardTitle>
-                      <InfoTooltip side="right" text="Margem real contra a meta ponderada pelos contratos." />
+                      <CardTitle>{d.panels.companyMargin}</CardTitle>
+                      <InfoTooltip side="right" text={d.panels.companyMarginTooltip} />
                     </CardHeader>
                     <CardContent>
                       <MarginEvolutionChart data={evolution} />
@@ -452,15 +485,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
                 <Card>
                   <CardHeader className="flex flex-row items-center gap-2">
-                    <CardTitle>Receita × margem</CardTitle>
-                    <InfoTooltip
-                      side="right"
-                      text="Quadrante inferior direito = cliente grande com margem baixa: é onde renegociar primeiro."
-                    />
+                    <CardTitle>{d.panels.revenueVsMargin}</CardTitle>
+                    <InfoTooltip side="right" text={d.panels.revenueVsMarginTooltip} />
                   </CardHeader>
                   <CardContent>
                     {scatter.length === 0 ? (
-                      <EmptyState>Sem contratos com receita no período.</EmptyState>
+                      <EmptyState>{d.panels.noRevenueInPeriod}</EmptyState>
                     ) : (
                       <RevenueMarginScatter data={scatter} targetPct={totals.desiredMargin * 100} />
                     )}
@@ -470,19 +500,19 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <div className="grid gap-6 xl:grid-cols-2">
                   <Card>
                     <CardHeader className="flex flex-row items-center gap-2">
-                      <CardTitle>Rentabilidade por área</CardTitle>
-                      <InfoTooltip side="right" text="Receita rateada pelas horas apontadas em cada área." />
+                      <CardTitle>{d.panels.profitabilityByArea}</CardTitle>
+                      <InfoTooltip side="right" text={d.panels.profitabilityByAreaTooltip} />
                     </CardHeader>
                     <CardContent>
                       {areas.length === 0 ? (
-                        <EmptyState>Sem horas apontadas no período.</EmptyState>
+                        <EmptyState>{d.panels.noHoursInPeriod}</EmptyState>
                       ) : (
                         <BarList
                           items={areas.map((area) => ({
                             id: area.id,
                             label: area.name,
                             value: area.profit,
-                            hint: `${formatHours(area.hours)} · margem ${area.margin === null ? "—" : formatPercent(area.margin)}`,
+                            hint: `${formatHours(area.hours)} · ${dict.common.margin.toLowerCase()} ${area.margin === null ? "—" : formatPercent(area.margin, locale)}`,
                           }))}
                           format="currency"
                         />
@@ -492,21 +522,23 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
                   <Card>
                     <CardHeader>
-                      <CardTitle>Concentração de receita</CardTitle>
+                      <CardTitle>{d.panels.revenueConcentration}</CardTitle>
                       <CardDescription>
-                        Os 3 maiores clientes representam {formatPercent(concentration)} da receita líquida do período.
+                        {interpolate(d.panels.revenueConcentrationDesc, {
+                          pct: formatPercent(concentration, locale),
+                        })}
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
                       {topClients.length === 0 ? (
-                        <EmptyState>Sem receita no período.</EmptyState>
+                        <EmptyState>{d.panels.noRevenue}</EmptyState>
                       ) : (
                         <BarList
                           items={topClients.slice(0, 8).map(([name, value]) => ({
                             id: name,
                             label: name,
                             value,
-                            hint: totals.netRevenue > 0 ? formatPercent(value / totals.netRevenue) : undefined,
+                            hint: totals.netRevenue > 0 ? formatPercent(value / totals.netRevenue, locale) : undefined,
                           }))}
                           format="currency"
                         />
@@ -516,10 +548,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 </div>
 
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span>Critérios de status</span>
+                  <span>{d.panels.statusCriteria}</span>
                   <InfoTooltip
                     side="right"
-                    text={`🟢 ${HEALTH_LABELS.saudavel} (margem real igual ou acima da meta) · 🟡 ${HEALTH_LABELS.atencao} (até ${report.tolerance} pontos percentuais abaixo da meta) · 🔴 ${HEALTH_LABELS.critico} (mais do que isso abaixo, ou prejuízo). Ajuste esse limite em Configurações → Empresa.`}
+                    text={
+                      locale === "en-US"
+                        ? `🟢 ${dict.common.health.saudavel} (actual margin at or above target) · 🟡 ${dict.common.health.atencao} (up to ${report.tolerance} percentage points below target) · 🔴 ${dict.common.health.critico} (further below target, or operating at a loss). Adjust this limit in Settings → Company.`
+                        : `🟢 ${HEALTH_LABELS.saudavel} (margem real igual ou acima da meta) · 🟡 ${HEALTH_LABELS.atencao} (até ${report.tolerance} pontos percentuais abaixo da meta) · 🔴 ${HEALTH_LABELS.critico} (mais do que isso abaixo, ou prejuízo). Ajuste esse limite em Configurações → Empresa.`
+                    }
                   />
                 </div>
               </>
@@ -534,12 +570,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               <div className="grid gap-6 xl:grid-cols-2">
                 <Card>
                   <CardHeader className="flex flex-row items-center gap-2">
-                    <CardTitle>Maior custo alocado por cliente</CardTitle>
-                    <InfoTooltip side="right" text="Quem está consumindo a margem de cada cliente." />
+                    <CardTitle>{d.panels.topCostByClient}</CardTitle>
+                    <InfoTooltip side="right" text={d.panels.topCostByClientTooltip} />
                   </CardHeader>
                   <CardContent>
                     {employeeClients.length === 0 ? (
-                      <EmptyState>Sem horas apontadas em contratos.</EmptyState>
+                      <EmptyState>{d.panels.noContractHours}</EmptyState>
                     ) : (
                       <BarList
                         items={employeeClients.slice(0, 8).map((e) => ({
@@ -556,19 +592,19 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
                 <Card>
                   <CardHeader className="flex flex-row items-center gap-2">
-                    <CardTitle>Custo por atividade</CardTitle>
-                    <InfoTooltip side="right" text="Quais atividades mais consomem margem." />
+                    <CardTitle>{d.panels.costByActivity}</CardTitle>
+                    <InfoTooltip side="right" text={d.panels.costByActivityTooltip} />
                   </CardHeader>
                   <CardContent>
                     {activities.length === 0 ? (
-                      <EmptyState>Sem horas apontadas no período.</EmptyState>
+                      <EmptyState>{d.panels.noHoursInPeriod}</EmptyState>
                     ) : (
                       <BarList
                         items={activities.slice(0, 8).map((a) => ({
                           id: a.activity_id,
                           label: a.activity_name,
                           value: Number(a.labor_cost),
-                          hint: `${formatHours(Number(a.hours))} · ${a.billable ? "faturável" : "não faturável"} · ${a.area_name}`,
+                          hint: `${formatHours(Number(a.hours))} · ${a.billable ? dict.common.billable.toLowerCase() : dict.common.nonBillable.toLowerCase()} · ${a.area_name}`,
                         }))}
                         format="currency"
                       />

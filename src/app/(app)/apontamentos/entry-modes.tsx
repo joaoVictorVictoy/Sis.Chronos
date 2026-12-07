@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { PencilLineIcon, TimerIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InfoTooltip } from "@/components/info-tooltip";
+import { useI18n } from "@/components/i18n-provider";
 import { cn } from "@/lib/utils";
 import { minutesToInput } from "@/lib/time";
 import type { ActivityOption, AreaOption, ClientAreaOption, ClientOption, ContractOption } from "./page";
@@ -47,6 +48,7 @@ export function EntryModes({
   lockedThrough: string | null;
   showBillable?: boolean;
 }) {
+  const { dict } = useI18n();
   const [mode, setMode] = useState<Mode>("manual");
 
   const raw = useSyncExternalStore(subscribeTimer, getTimerSnapshot, getTimerServerSnapshot);
@@ -114,23 +116,24 @@ export function EntryModes({
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <CardTitle>{mode === "cronometro" ? "Cronômetro" : "Lançamento manual"}</CardTitle>
+          <CardTitle>
+            {mode === "cronometro" ? dict.timeEntries.timerMode : dict.timeEntries.manualMode}
+          </CardTitle>
           <InfoTooltip
             side="right"
             text={
               mode === "cronometro"
-                ? "Continua contando se você fechar a página. Ao parar, o tempo vira um apontamento pendente."
-                : `Informe a duração (1:30, 1,5 ou 90m) ou o intervalo de horas (formato 24h).${
-                    lockedThrough ? " Datas de períodos fechados são bloqueadas." : ""
-                  }`
+                ? dict.timeEntries.timerTooltip
+                : `${dict.timeEntries.manualTooltip}${lockedThrough ? dict.timeEntries.lockedPeriodHint : ""}`
             }
           />
         </div>
 
-        <div role="tablist" aria-label="Forma de lançamento" className="flex rounded-lg border bg-muted/40 p-0.5">
+        <div role="tablist" aria-label={dict.timeEntries.pageTitle} className="flex rounded-lg border bg-muted/40 p-0.5">
           {MODES.map((item) => {
             const Icon = item.icon;
             const active = mode === item.id;
+            const label = item.id === "cronometro" ? dict.timeEntries.timerMode : dict.timeEntries.manualMode;
             return (
               <button
                 key={item.id}
@@ -144,7 +147,7 @@ export function EntryModes({
                 )}
               >
                 <Icon className="size-4" />
-                {item.label}
+                {label}
               </button>
             );
           })}

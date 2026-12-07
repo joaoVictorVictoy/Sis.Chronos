@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/database.types";
 import { AreaForm, AreasTable } from "./areas-client";
@@ -8,7 +9,8 @@ import { AreaForm, AreasTable } from "./areas-client";
 export const metadata = { title: "Áreas de atuação | Apontamento" };
 
 export default async function AreasPage() {
-  await requireRole(["admin", "gestor"]);
+  const [, { locale, dict }] = await Promise.all([requireRole(["admin", "gestor"]), getServerI18n()]);
+  const isEn = locale === "en-US";
   const supabase = await createClient();
   const { data: areas } = await supabase
     .from("areas")
@@ -18,14 +20,20 @@ export default async function AreasPage() {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Áreas de atuação"
-        description="Agrupam atividades, colaboradores e clientes — e permitem analisar a rentabilidade por área."
+        title={dict.pages.areas.title}
+        description={
+          isEn
+            ? "Group activities, team members, and clients — and analyze profitability by area."
+            : "Agrupam atividades, colaboradores e clientes — e permitem analisar a rentabilidade por área."
+        }
       />
 
       <Card>
         <CardHeader>
-          <CardTitle>Nova área</CardTitle>
-          <CardDescription>Ex.: Contábil, Fiscal, Consultoria, Desenvolvimento.</CardDescription>
+          <CardTitle>{isEn ? "New area" : "Nova área"}</CardTitle>
+          <CardDescription>
+            {isEn ? "e.g., Accounting, Tax, Consulting, Engineering." : "Ex.: Contábil, Fiscal, Consultoria, Desenvolvimento."}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <AreaForm />
@@ -34,8 +42,12 @@ export default async function AreasPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Áreas cadastradas</CardTitle>
-          <CardDescription>Áreas inativas não aparecem nos novos cadastros e apontamentos.</CardDescription>
+          <CardTitle>{isEn ? "Registered areas" : "Áreas cadastradas"}</CardTitle>
+          <CardDescription>
+            {isEn
+              ? "Inactive areas do not appear in new records or time entries."
+              : "Áreas inativas não aparecem nos novos cadastros e apontamentos."}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <AreasTable areas={(areas ?? []) as (Tables<"areas"> & { activities: { count: number }[] })[]} />

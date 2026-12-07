@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FormAlert, SubmitButton } from "@/components/form";
+import { useI18n } from "@/components/i18n-provider";
 import { initialActionState, type ActionState } from "@/lib/actions";
 
 /**
@@ -41,6 +42,7 @@ export function DeleteButton({
   variant?: "ghost" | "outline" | "destructive" | "secondary" | "default";
   className?: string;
 }) {
+  const { dict } = useI18n();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ActionState>(initialActionState);
   const [pending, startTransition] = useTransition();
@@ -90,14 +92,14 @@ export function DeleteButton({
         <FormAlert state={state} />
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
-            Cancelar
+            {dict.common.cancel}
           </DialogClose>
           <form onSubmit={handleSubmit}>
             {Object.entries(hiddenFields).map(([key, value]) => (
               <input key={key} type="hidden" name={key} value={value} />
             ))}
             <SubmitButton variant="destructive" pending={pending}>
-              Excluir definitivamente
+              {dict.common.deletePermanently}
             </SubmitButton>
           </form>
         </DialogFooter>

@@ -2,11 +2,16 @@ import { CheckCircle2Icon, CreditCardIcon, MessageCircleIcon, SparklesIcon } fro
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 
 export const metadata = { title: "Assinatura e Plano | Apontamento" };
 
 export default async function AssinaturaPage() {
-  const { tenant, subscription } = await requireRole(["admin"]);
+  const [{ tenant, subscription }, { locale, dict }] = await Promise.all([
+    requireRole(["admin"]),
+    getServerI18n(),
+  ]);
+  const isEn = locale === "en-US";
 
   const whatsappNumber = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP ?? "";
   const whatsappMsg = encodeURIComponent(
@@ -21,9 +26,11 @@ export default async function AssinaturaPage() {
   return (
     <div className="grid gap-6">
       <header className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Assinatura e Plano</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{dict.pages.subscription.title}</h1>
         <p className="text-muted-foreground">
-          Acompanhe o status do seu plano, período de vigência e formas de pagamento da sua empresa.
+          {isEn
+            ? "Track your plan status, active term, and company billing method."
+            : "Acompanhe o status do seu plano, período de vigência e formas de pagamento da sua empresa."}
         </p>
       </header>
 
@@ -33,9 +40,11 @@ export default async function AssinaturaPage() {
           <div className="grid gap-1">
             <CardTitle className="flex items-center gap-2">
               <CreditCardIcon className="size-5 text-primary" />
-              Status da Assinatura
+              {isEn ? "Subscription Status" : "Status da Assinatura"}
             </CardTitle>
-            <CardDescription>Informações sobre o plano contratado e validade</CardDescription>
+            <CardDescription>
+              {isEn ? "Details about your current plan and validity" : "Informações sobre o plano contratado e validade"}
+            </CardDescription>
           </div>
           <Badge
             variant={subscription.isActive ? "default" : "destructive"}
@@ -47,30 +56,52 @@ export default async function AssinaturaPage() {
 
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 pt-2">
           <div className="rounded-lg border bg-muted/40 p-4">
-            <span className="text-xs text-muted-foreground block mb-1">Plano Atual</span>
-            <span className="text-lg font-bold capitalize">{tenant.plan_tier || "Plano Pro"}</span>
+            <span className="text-xs text-muted-foreground block mb-1">
+              {isEn ? "Current Plan" : "Plano Atual"}
+            </span>
+            <span className="text-lg font-bold capitalize">{tenant.plan_tier || "Pro"}</span>
           </div>
 
           <div className="rounded-lg border bg-muted/40 p-4">
-            <span className="text-xs text-muted-foreground block mb-1">Modelo de Cobrança</span>
+            <span className="text-xs text-muted-foreground block mb-1">
+              {isEn ? "Billing Model" : "Modelo de Cobrança"}
+            </span>
             <span className="text-lg font-semibold">
-              {isManual ? "Faturado / Pix Direto" : "Automático (Stripe)"}
+              {isManual
+                ? isEn
+                  ? "Invoiced / Direct Pix"
+                  : "Faturado / Pix Direto"
+                : isEn
+                  ? "Automatic (Stripe)"
+                  : "Automático (Stripe)"}
             </span>
           </div>
 
           <div className="rounded-lg border bg-muted/40 p-4">
             <span className="text-xs text-muted-foreground block mb-1">
-              {subscription.isTrial ? "Término do Teste" : "Vencimento / Renovação"}
+              {subscription.isTrial
+                ? isEn
+                  ? "Trial Ends"
+                  : "Término do Teste"
+                : isEn
+                  ? "Expiration / Renewal"
+                  : "Vencimento / Renovação"}
             </span>
             <span className="text-lg font-semibold">
-              {subscription.formattedExpiration || "Sem data limite"}
+              {subscription.formattedExpiration || (isEn ? "No end date" : "Sem data limite")}
             </span>
           </div>
 
           <div className="rounded-lg border bg-muted/40 p-4">
-            <span className="text-xs text-muted-foreground block mb-1">Limite de Usuários</span>
+            <span className="text-xs text-muted-foreground block mb-1">
+              {isEn ? "User Seats Limit" : "Limite de Usuários"}
+            </span>
             <span className="text-lg font-semibold">
-              {tenant.max_users ? `${tenant.max_users} usuários` : "Ilimitado"}
+              {tenant.max_users
+                ? `${tenant.max_users} ${isEn ? "users" : "usuários"}`
+                : isEn
+                  ? "Unlimited"
+                  : "Ilimitado"}
             </span>
           </div>
         </CardContent>
@@ -79,11 +110,17 @@ export default async function AssinaturaPage() {
       {/* Card de Informações e Regularização */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Informações de Cobrança & Suporte</CardTitle>
+          <CardTitle className="text-base">
+            {isEn ? "Billing & Support Information" : "Informações de Cobrança & Suporte"}
+          </CardTitle>
           <CardDescription>
             {isManual
-              ? "Sua empresa possui um contrato faturado diretamente com nosso time comercial."
-              : "Gerenciamento de faturas e cartões."}
+              ? isEn
+                ? "Your company has an invoiced contract managed directly with our sales team."
+                : "Sua empresa possui um contrato faturado diretamente com nosso time comercial."
+              : isEn
+                ? "Manage invoices and payment methods."
+                : "Gerenciamento de faturas e cartões."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

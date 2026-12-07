@@ -25,6 +25,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/page-header";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
+import { useI18n } from "@/components/i18n-provider";
+import { interpolate } from "@/lib/i18n";
 import { NativeSelect } from "@/components/native-select";
 import { cn } from "@/lib/utils";
 import { initialActionState, type ActionState } from "@/lib/actions";
@@ -434,6 +436,9 @@ export function WeekEntries({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
+  const te = dict.timeEntries;
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [weekViewMode, setWeekViewMode] = useState<"dias" | "colaboradores" | "empresas">("dias");
   const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
@@ -611,15 +616,25 @@ export function WeekEntries({
     <Card>
       <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="grid gap-1">
-          <CardTitle>Semana de {formatDate(weekStart)}</CardTitle>
+          <CardTitle>{interpolate(te.weekOf, { date: formatDate(weekStart, locale) })}</CardTitle>
           <CardDescription>
-            {formatHours(totalMinutes / 60)} apontadas de {formatHours(expectedWeekHours)} esperadas{subtitleContext ? ` ${subtitleContext}` : ""}
+            {isEn
+              ? `${formatHours(totalMinutes / 60)} logged of ${formatHours(expectedWeekHours)} expected${subtitleContext ? ` ${subtitleContext}` : ""}`
+              : `${formatHours(totalMinutes / 60)} apontadas de ${formatHours(expectedWeekHours)} esperadas${subtitleContext ? ` ${subtitleContext}` : ""}`}
             {isManagerUser
-              ? ` · ${totalMinutes > 0 ? Math.round((billableMinutes / totalMinutes) * 100) : 0}% faturável`
+              ? ` · ${totalMinutes > 0 ? Math.round((billableMinutes / totalMinutes) * 100) : 0}% ${dict.common.billable.toLowerCase()}`
               : ""}
             {leaveWeekHours > 0 && !isAllEmployees ? (
               <span className="block sm:inline sm:ml-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                · {weekLeaveDaysCount} {weekLeaveDaysCount === 1 ? "afastamento" : "afastamentos"} (-{formatHours(leaveWeekHours)})
+                · {weekLeaveDaysCount}{" "}
+                {isEn
+                  ? weekLeaveDaysCount === 1
+                    ? "leave day"
+                    : "leave days"
+                  : weekLeaveDaysCount === 1
+                    ? "afastamento"
+                    : "afastamentos"}{" "}
+                (-{formatHours(leaveWeekHours)})
               </span>
             ) : null}
           </CardDescription>
@@ -639,7 +654,7 @@ export function WeekEntries({
                 )}
               >
                 <ListIcon className="size-3.5" />
-                Dia
+                {isEn ? "Day" : "Dia"}
               </button>
               {isManagerUser ? (
                 <button
@@ -653,7 +668,7 @@ export function WeekEntries({
                   )}
                 >
                   <UsersIcon className="size-3.5" />
-                  Colaborador
+                  {dict.common.employee}
                 </button>
               ) : null}
               <button
@@ -667,7 +682,7 @@ export function WeekEntries({
                 )}
               >
                 <BriefcaseIcon className="size-3.5" />
-                Empresa
+                {dict.common.client}
               </button>
             </div>
           ) : null}
@@ -679,12 +694,12 @@ export function WeekEntries({
                 value={selectedEmployeeId ?? "todos"}
                 onChange={(e) => handleEmployeeChange(e.target.value)}
                 className="h-8 text-xs font-medium"
-                aria-label="Selecionar colaborador"
+                aria-label={dict.common.employee}
               >
-                <option value="todos">Todos os colaboradores</option>
+                <option value="todos">{te.allEmployees}</option>
                 {employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
-                    {emp.name} {emp.id === currentEmployeeId ? " (você)" : ""}
+                    {emp.name} {emp.id === currentEmployeeId ? (isEn ? " (you)" : " (você)") : ""}
                   </option>
                 ))}
               </NativeSelect>
@@ -697,19 +712,19 @@ export function WeekEntries({
               size="icon-sm"
               nativeButton={false}
               render={<Link href={buildWeekHref(addDays(weekStart, -7))} />}
-              aria-label="Semana anterior"
+              aria-label={te.previousWeek}
             >
               <ChevronLeftIcon />
             </Button>
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={buildTodayHref()} />}>
-              Hoje
+              {dict.common.today}
             </Button>
             <Button
               variant="outline"
               size="icon-sm"
               nativeButton={false}
               render={<Link href={buildWeekHref(addDays(weekStart, 7))} />}
-              aria-label="Próxima semana"
+              aria-label={te.nextWeek}
             >
               <ChevronRightIcon />
             </Button>

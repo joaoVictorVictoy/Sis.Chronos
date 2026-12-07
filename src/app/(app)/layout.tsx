@@ -2,12 +2,15 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { ArrowLeftIcon, ClockIcon, MegaphoneIcon, ShieldAlertIcon, SparklesIcon } from "lucide-react";
 import { AppNav } from "@/components/app-nav";
+import { LanguageToggle } from "@/components/language-toggle";
 import { NotificationBell } from "@/components/notification-bell";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { requireContext, ROLE_LABELS } from "@/lib/auth/session";
+import { requireContext } from "@/lib/auth/session";
+import { interpolate } from "@/lib/i18n";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fromSystemAnnouncements } from "@/lib/supabase/announcements";
 import { getPendingCounts } from "@/lib/pending-actions";
@@ -15,7 +18,10 @@ import { stopImpersonationAction } from "@/app/super-admin/(dashboard)/actions";
 import { cn } from "@/lib/utils";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { profile, tenant, employeeId, subscription, isSuperAdmin } = await requireContext();
+  const [{ profile, tenant, employeeId, subscription, isSuperAdmin }, { dict }] = await Promise.all([
+    requireContext(),
+    getServerI18n(),
+  ]);
   const supabase = await createClient();
 
   const cookieStore = await cookies();
@@ -56,7 +62,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{tenant.name}</p>
-              <p className="text-xs text-muted-foreground">Apontamento</p>
+              <p className="text-xs text-muted-foreground">{dict.meta.appName}</p>
             </div>
           </div>
           <NotificationBell
@@ -87,9 +93,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </div>
             <p className="truncate text-xs text-muted-foreground">{profile.email}</p>
             <Badge variant="secondary" className="mt-1">
-              {ROLE_LABELS[profile.role]}
+              {dict.common.roles[profile.role]}
             </Badge>
           </div>
+          <LanguageToggle />
           <ThemeToggle />
           <SignOutButton />
         </div>
@@ -105,7 +112,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   <ShieldAlertIcon className="size-3.5" />
                 </span>
                 <span>
-                  Você está navegando como a empresa <strong>{impersonatedTenantName}</strong> em <strong>Modo Suporte (Super Admin)</strong>.
+                  {dict.layout.supportBannerPrefix} <strong>{impersonatedTenantName}</strong>{" "}
+                  {dict.layout.supportBannerSuffix}
                 </span>
               </div>
               <form action={stopImpersonationAction}>
@@ -115,7 +123,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer gap-1.5 shadow-xs"
                 >
                   <ArrowLeftIcon className="size-3.5" />
-                  Voltar para Super Admin
+                  {dict.layout.backToSuperAdmin}
                 </Button>
               </form>
             </div>
@@ -149,9 +157,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               <div className="flex items-center gap-2">
                 <SparklesIcon className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
-                  <strong className="font-semibold">Período de avaliação:</strong> Você tem{" "}
-                  <strong>{subscription.daysRemaining ?? 0} dias restantes</strong> de teste
-                  gratuito com acesso total a todos os recursos.
+                  <strong className="font-semibold">{dict.layout.trialPrefix}</strong>{" "}
+                  {interpolate(dict.layout.trialBody, { days: subscription.daysRemaining ?? 0 })}
                 </span>
               </div>
               {profile.role === "admin" && (
@@ -159,7 +166,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                   href="/configuracoes/assinatura"
                   className="font-medium underline hover:text-amber-950 dark:hover:text-amber-100 shrink-0"
                 >
-                  Ver assinatura &rarr;
+                  {dict.layout.viewSubscription}
                 </Link>
               )}
             </div>

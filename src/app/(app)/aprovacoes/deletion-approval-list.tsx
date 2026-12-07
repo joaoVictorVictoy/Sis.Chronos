@@ -6,12 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NativeCheckbox } from "@/components/native-select";
 import { FormAlert, SubmitButton } from "@/components/form";
+import { useI18n } from "@/components/i18n-provider";
 import { initialActionState, type ActionState } from "@/lib/actions";
 import { formatDate, formatHours } from "@/lib/format";
 import type { PendingEntry } from "./page";
 import { reviewDeletionAction } from "../apontamentos/actions";
 
 export function DeletionApprovalList({ requests }: { requests: PendingEntry[] }) {
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
   const [selected, setSelected] = useState<string[]>([]);
   const [state, formAction] = useActionState(async (prev: ActionState, formData: FormData) => {
     const res = await reviewDeletionAction(prev, formData);
@@ -45,17 +48,27 @@ export function DeletionApprovalList({ requests }: { requests: PendingEntry[] })
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid flex-1 gap-1.5">
           <label htmlFor="deletion-comment" className="text-sm font-medium">
-            Comentário da gestão (opcional, registrado ao rejeitar a exclusão)
+            {isEn
+              ? "Manager comment (optional, saved when rejecting deletion)"
+              : "Comentário da gestão (opcional, registrado ao rejeitar a exclusão)"}
           </label>
-          <Input id="deletion-comment" name="comment" placeholder="Ex.: Horas já faturadas no período / Manter lançamento" />
+          <Input
+            id="deletion-comment"
+            name="comment"
+            placeholder={
+              isEn
+                ? "e.g., Hours already billed in this period / Keep entry"
+                : "Ex.: Horas já faturadas no período / Manter lançamento"
+            }
+          />
         </div>
         <SubmitButton name="action" value="aprovar" variant="destructive">
           <Trash2Icon />
-          Aprovar exclusão (remover apontamento)
+          {isEn ? "Approve deletion (remove entry)" : "Aprovar exclusão (remover apontamento)"}
         </SubmitButton>
         <SubmitButton name="action" value="rejeitar" variant="outline">
           <XIcon />
-          Rejeitar exclusão (manter apontamento)
+          {isEn ? "Reject deletion (keep entry)" : "Rejeitar exclusão (manter apontamento)"}
         </SubmitButton>
       </div>
 
@@ -63,14 +76,14 @@ export function DeletionApprovalList({ requests }: { requests: PendingEntry[] })
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">
-              <NativeCheckbox checked={allSelected} onChange={toggleAll} aria-label="Selecionar todas as solicitações" />
+              <NativeCheckbox checked={allSelected} onChange={toggleAll} aria-label={dict.approvals.selectAll} />
             </TableHead>
-            <TableHead>Colaborador</TableHead>
-            <TableHead>Data</TableHead>
-            <TableHead>Cliente / contrato</TableHead>
-            <TableHead>Atividade</TableHead>
-            <TableHead>Motivo da exclusão</TableHead>
-            <TableHead className="text-right">Horas</TableHead>
+            <TableHead>{dict.common.employee}</TableHead>
+            <TableHead>{dict.common.date}</TableHead>
+            <TableHead>{dict.dashboard.clientsPanel.colClientContract}</TableHead>
+            <TableHead>{dict.common.activity}</TableHead>
+            <TableHead>{isEn ? "Deletion reason" : "Motivo da exclusão"}</TableHead>
+            <TableHead className="text-right">{dict.common.hours}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -80,11 +93,11 @@ export function DeletionApprovalList({ requests }: { requests: PendingEntry[] })
                 <NativeCheckbox
                   checked={activeSelected.includes(entry.id)}
                   onChange={() => toggle(entry.id)}
-                  aria-label={`Selecionar solicitação de ${entry.employees?.full_name ?? ""}`}
+                  aria-label={`${isEn ? "Select request by" : "Selecionar solicitação de"} ${entry.employees?.full_name ?? ""}`}
                 />
               </TableCell>
               <TableCell className="font-medium">{entry.employees?.full_name ?? "—"}</TableCell>
-              <TableCell>{formatDate(entry.entry_date)}</TableCell>
+              <TableCell>{formatDate(entry.entry_date, locale)}</TableCell>
               <TableCell>
                 {entry.contracts ? (
                   <>
@@ -98,7 +111,7 @@ export function DeletionApprovalList({ requests }: { requests: PendingEntry[] })
                     {entry.clients.trade_name || entry.clients.legal_name}
                   </span>
                 ) : (
-                  <span className="text-muted-foreground">Interno</span>
+                  <span className="text-muted-foreground">{dict.common.internal}</span>
                 )}
               </TableCell>
               <TableCell className="text-muted-foreground">
@@ -109,9 +122,9 @@ export function DeletionApprovalList({ requests }: { requests: PendingEntry[] })
                 <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
                   <div className="flex items-center gap-1 font-semibold mb-0.5">
                     <AlertTriangleIcon className="size-3 text-amber-600 dark:text-amber-400" />
-                    Justificativa:
+                    {isEn ? "Reason:" : "Justificativa:"}
                   </div>
-                  <p>{entry.deletion_reason || "Sem justificativa informada."}</p>
+                  <p>{entry.deletion_reason || (isEn ? "No reason provided." : "Sem justificativa informada.")}</p>
                 </div>
               </TableCell>
               <TableCell className="text-right tabular-nums font-semibold">{formatHours(entry.minutes / 60)}</TableCell>

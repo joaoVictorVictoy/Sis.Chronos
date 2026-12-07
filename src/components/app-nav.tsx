@@ -19,48 +19,53 @@ import {
   UserCogIcon,
 } from "lucide-react";
 import type { AppRole } from "@/lib/database.types";
+import { useI18n } from "@/components/i18n-provider";
+import type { Dictionary } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+type NavGroupKey = keyof Dictionary["nav"]["groups"];
+type NavItemKey = keyof Dictionary["nav"]["items"];
 
 type NavItem = {
   href: string;
-  label: string;
+  labelKey: NavItemKey;
   icon: React.ComponentType<{ className?: string }>;
   roles: AppRole[];
   soon?: boolean;
 };
 
-const NAV: { group: string; items: NavItem[] }[] = [
+const NAV: { groupKey: NavGroupKey; items: NavItem[] }[] = [
   {
-    group: "Operação",
+    groupKey: "operation",
     items: [
-      { href: "/inicio", label: "Início", icon: LayoutDashboardIcon, roles: ["admin", "gestor", "colaborador"] },
-      { href: "/apontamentos", label: "Apontamentos", icon: ClockIcon, roles: ["admin", "gestor", "colaborador"] },
+      { href: "/inicio", labelKey: "home", icon: LayoutDashboardIcon, roles: ["admin", "gestor", "colaborador"] },
+      { href: "/apontamentos", labelKey: "timeEntries", icon: ClockIcon, roles: ["admin", "gestor", "colaborador"] },
       {
         href: "/minhas-analises",
-        label: "Minhas análises",
+        labelKey: "myAnalytics",
         icon: ChartLineIcon,
         roles: ["admin", "gestor", "colaborador"],
       },
-      { href: "/aprovacoes", label: "Aprovações", icon: CheckCheckIcon, roles: ["admin", "gestor"] },
-      { href: "/dashboard", label: "Rentabilidade", icon: BarChart3Icon, roles: ["admin", "gestor"] },
+      { href: "/aprovacoes", labelKey: "approvals", icon: CheckCheckIcon, roles: ["admin", "gestor"] },
+      { href: "/dashboard", labelKey: "dashboard", icon: BarChart3Icon, roles: ["admin", "gestor"] },
     ],
   },
   {
-    group: "Cadastros",
+    groupKey: "records",
     items: [
-      { href: "/clientes", label: "Clientes e contratos", icon: BriefcaseIcon, roles: ["admin", "gestor"] },
-      { href: "/colaboradores", label: "Colaboradores", icon: UsersIcon, roles: ["admin", "gestor"] },
-      { href: "/cadastros/areas", label: "Áreas de atuação", icon: LayersIcon, roles: ["admin", "gestor"] },
-      { href: "/cadastros/atividades", label: "Atividades", icon: ListChecksIcon, roles: ["admin", "gestor", "colaborador"] },
+      { href: "/clientes", labelKey: "clientsAndContracts", icon: BriefcaseIcon, roles: ["admin", "gestor"] },
+      { href: "/colaboradores", labelKey: "employees", icon: UsersIcon, roles: ["admin", "gestor"] },
+      { href: "/cadastros/areas", labelKey: "areas", icon: LayersIcon, roles: ["admin", "gestor"] },
+      { href: "/cadastros/atividades", labelKey: "activities", icon: ListChecksIcon, roles: ["admin", "gestor", "colaborador"] },
     ],
   },
   {
-    group: "Configurações",
+    groupKey: "settings",
     items: [
-      { href: "/configuracoes/empresa", label: "Empresa", icon: Building2Icon, roles: ["admin"] },
-      { href: "/configuracoes/fechamento", label: "Fechamento de período", icon: LockIcon, roles: ["admin"] },
-      { href: "/configuracoes/usuarios", label: "Usuários e acessos", icon: UserCogIcon, roles: ["admin"] },
-      { href: "/configuracoes/assinatura", label: "Assinatura e plano", icon: CreditCardIcon, roles: ["admin"] },
+      { href: "/configuracoes/empresa", labelKey: "company", icon: Building2Icon, roles: ["admin"] },
+      { href: "/configuracoes/fechamento", labelKey: "periodLock", icon: LockIcon, roles: ["admin"] },
+      { href: "/configuracoes/usuarios", labelKey: "users", icon: UserCogIcon, roles: ["admin"] },
+      { href: "/configuracoes/assinatura", labelKey: "subscription", icon: CreditCardIcon, roles: ["admin"] },
     ],
   },
 ];
@@ -77,15 +82,16 @@ export function AppNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const { dict } = useI18n();
 
   const sections = [...NAV];
   if (isSuperAdmin) {
     sections.push({
-      group: "Gestão SaaS",
+      groupKey: "saas",
       items: [
         {
           href: "/super-admin",
-          label: "Empresas & Assinaturas",
+          labelKey: "superAdmin",
           icon: ShieldCheckIcon,
           roles: ["admin", "gestor", "colaborador"],
         },
@@ -99,15 +105,20 @@ export function AppNav({
         const items = section.items
           .filter((item) => item.roles.includes(role))
           .map((item) => {
-            if (item.href === "/clientes") {
-              return { ...item, label: role === "admin" ? "Clientes e contratos" : "Clientes" };
-            }
-            return item;
+            const label =
+              item.href === "/clientes"
+                ? role === "admin"
+                  ? dict.nav.items.clientsAndContracts
+                  : dict.nav.items.clients
+                : dict.nav.items[item.labelKey];
+            return { ...item, label };
           });
         if (!items.length) return null;
         return (
-          <div key={section.group} className="grid gap-1">
-            <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{section.group}</p>
+          <div key={section.groupKey} className="grid gap-1">
+            <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {dict.nav.groups[section.groupKey]}
+            </p>
             {items.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;
@@ -116,11 +127,13 @@ export function AppNav({
                   <span
                     key={item.href}
                     className="flex cursor-not-allowed items-center gap-2 rounded-lg px-2 py-1.5 text-muted-foreground/60"
-                    title="Disponível em breve"
+                    title={dict.common.availableSoon}
                   >
                     <Icon className="size-4" />
                     {item.label}
-                    <span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px]">em breve</span>
+                    <span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px]">
+                      {dict.common.availableSoon}
+                    </span>
                   </span>
                 );
               }

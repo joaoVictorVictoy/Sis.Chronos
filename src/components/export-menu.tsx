@@ -10,18 +10,13 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useI18n } from "@/components/i18n-provider";
 import type { ExportDataset } from "@/lib/export/datasets";
-
-const FORMATS = [
-  { format: "csv", label: "CSV (abre no Excel)", icon: SheetIcon },
-  { format: "xlsx", label: "Excel (.xlsx)", icon: FileSpreadsheetIcon },
-  { format: "pdf", label: "PDF", icon: FileTextIcon },
-] as const;
 
 /** Exporta o relatório mantendo o período e os filtros da URL. */
 export function ExportMenu({
   dataset,
-  label = "Exportar",
+  label,
   scope,
 }: {
   dataset: ExportDataset;
@@ -29,6 +24,13 @@ export function ExportMenu({
   scope?: "meus" | "todos";
 }) {
   const params = useSearchParams();
+  const { dict } = useI18n();
+
+  const formats = [
+    { format: "csv", label: dict.common.csvLabel, icon: SheetIcon },
+    { format: "xlsx", label: dict.common.excelLabel, icon: FileSpreadsheetIcon },
+    { format: "pdf", label: dict.common.pdfLabel, icon: FileTextIcon },
+  ] as const;
 
   const href = (format: string) => {
     const search = new URLSearchParams();
@@ -47,13 +49,13 @@ export function ExportMenu({
         render={
           <Button variant="outline" size="sm">
             <DownloadIcon />
-            {label}
+            {label ?? dict.common.export}
           </Button>
         }
       />
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Baixar com o filtro atual</DropdownMenuLabel>
-        {FORMATS.map((item) => {
+        <DropdownMenuLabel>{dict.common.downloadWithCurrentFilter}</DropdownMenuLabel>
+        {formats.map((item) => {
           const Icon = item.icon;
           return (
             <DropdownMenuItem key={item.format} render={<a href={href(item.format)} download />}>
