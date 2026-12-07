@@ -96,9 +96,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               {dict.common.roles[profile.role]}
             </Badge>
           </div>
-          <LanguageToggle />
           <ThemeToggle />
-          <SignOutButton />
+          <div className="flex items-center gap-1">
+            <SignOutButton />
+            <LanguageToggle />
+          </div>
         </div>
       </aside>
 
