@@ -187,14 +187,47 @@ async function ManagerDailyRadar({ today }: { today: string }) {
       .map((l) => l.employeeId),
   );
 
+  const activeMissingMonthEntry = employeeMetrics.filter(
+    (emp) => emp.active && !emp.last_entry_date && !onLeaveTodayIds.has(emp.employee_id),
+  );
+
+  const historicalLastDateByEmp = new Map<string, string | null>();
+  const createdDateByEmp = new Map<string, string>();
+
+  if (activeMissingMonthEntry.length > 0) {
+    const missingIds = activeMissingMonthEntry.map((e) => e.employee_id);
+    const [empCreatedRes, ...latestResults] = await Promise.all([
+      supabase.from("employees").select("id, created_at").in("id", missingIds),
+      ...missingIds.map((empId) =>
+        supabase
+          .from("time_entries")
+          .select("entry_date")
+          .eq("employee_id", empId)
+          .lte("entry_date", today)
+          .order("entry_date", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ),
+    ]);
+
+    for (const row of empCreatedRes.data ?? []) {
+      createdDateByEmp.set(row.id, row.created_at.slice(0, 10));
+    }
+    missingIds.forEach((empId, idx) => {
+      historicalLastDateByEmp.set(empId, latestResults[idx]?.data?.entry_date ?? null);
+    });
+  }
+
   const overdueEmployees = employeeMetrics
-    .filter((emp) => emp.active && emp.last_entry_date && !onLeaveTodayIds.has(emp.employee_id))
+    .filter((emp) => emp.active && !onLeaveTodayIds.has(emp.employee_id))
     .map((emp) => {
-      const idleDays = businessDaysBetween(emp.last_entry_date!, today) - 1;
+      const effectiveLastDate = emp.last_entry_date ?? historicalLastDateByEmp.get(emp.employee_id) ?? null;
+      const refDate = effectiveLastDate ?? createdDateByEmp.get(emp.employee_id) ?? null;
+      const idleDays = refDate ? businessDaysBetween(refDate, today) - 1 : 0;
       return {
         id: emp.employee_id,
         name: emp.employee_name,
-        lastEntryDate: emp.last_entry_date!,
+        lastEntryDate: effectiveLastDate,
         idleDays,
       };
     })
@@ -279,7 +312,7 @@ async function ManagerDailyRadar({ today }: { today: string }) {
                 <li key={emp.id} className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium text-foreground">{emp.name}</span>
                   <span className="shrink-0 text-orange-700 dark:text-orange-400 font-medium tabular-nums">
-                    {emp.idleDays}d úteis
+                    {emp.lastEntryDate ? `${emp.idleDays}d úteis` : "Sem apontamentos"}
                   </span>
                 </li>
               ))}

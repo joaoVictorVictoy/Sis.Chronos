@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,10 +41,32 @@ export function DeleteButton({
   variant?: "ghost" | "outline" | "destructive" | "secondary" | "default";
   className?: string;
 }) {
-  const [state, formAction] = useActionState(action, initialActionState);
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<ActionState>(initialActionState);
+  const [pending, startTransition] = useTransition();
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) {
+      setState(initialActionState);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await action(state, formData);
+      setState(result);
+      if (result.success) {
+        setOpen(false);
+        toast.success(result.success);
+      }
+    });
+  };
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           <Button
@@ -64,14 +87,18 @@ export function DeleteButton({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {state.error ? <FormAlert state={state} /> : null}
+        <FormAlert state={state} />
         <DialogFooter>
-          <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
-          <form action={formAction}>
+          <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
+            Cancelar
+          </DialogClose>
+          <form onSubmit={handleSubmit}>
             {Object.entries(hiddenFields).map(([key, value]) => (
               <input key={key} type="hidden" name={key} value={value} />
             ))}
-            <SubmitButton variant="destructive">Excluir definitivamente</SubmitButton>
+            <SubmitButton variant="destructive" pending={pending}>
+              Excluir definitivamente
+            </SubmitButton>
           </form>
         </DialogFooter>
       </DialogContent>

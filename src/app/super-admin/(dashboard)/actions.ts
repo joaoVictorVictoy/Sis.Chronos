@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fromSystemAnnouncements } from "@/lib/supabase/announcements";
 import { parseForm, type ActionState } from "@/lib/actions";
 import { translateError } from "@/lib/auth/errors";
 import { emailDomain, isPublicEmailDomain } from "@/lib/email-domain";
@@ -264,8 +265,6 @@ export async function createTenantByAdminAction(
 
 export async function generateAdminAccessLinkAction(
   email: string,
-  _tenantName?: string,
-  _tenantId?: string
 ): Promise<{ ok: true; link: string } | { ok: false; error: string }> {
   await requireSuperAdmin();
   const origin = await getOrigin();
@@ -410,6 +409,18 @@ export async function updatePlatformSettingsAction(
   return { success: "Configurações da plataforma atualizadas com sucesso!" };
 }
 
+type OriginalProfileSnapshot = {
+  hadProfile: boolean;
+  profile: {
+    tenant_id: string;
+    full_name: string;
+    email: string;
+    role: "admin" | "gestor" | "colaborador";
+    can_view_costs: boolean;
+    active: boolean;
+  } | null;
+};
+
 export async function impersonateTenantAction(tenantId: string) {
   const { user } = await requireSuperAdmin();
   const admin = createAdminClient();
@@ -424,18 +435,35 @@ export async function impersonateTenantAction(tenantId: string) {
     throw new Error("Empresa não encontrada.");
   }
 
-  // Busca se o super admin já tem um perfil
-  const { data: currentProfile } = await admin
-    .from("profiles")
-    .select("tenant_id")
-    .eq("id", user.id)
-    .maybeSingle();
-
   const cookieStore = await cookies();
-  if (currentProfile?.tenant_id && currentProfile.tenant_id !== tenantId) {
-    cookieStore.set("sa_original_tenant_id", currentProfile.tenant_id, {
+  const alreadyImpersonating = cookieStore.get("sa_impersonate_active")?.value === "true";
+
+  // Só registra o snapshot original na entrada do modo suporte (evita sobrescrever ao trocar de empresa)
+  if (!alreadyImpersonating) {
+    const { data: currentProfile } = await admin
+      .from("profiles")
+      .select("tenant_id, full_name, email, role, can_view_costs, active")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const snapshot: OriginalProfileSnapshot = {
+      hadProfile: Boolean(currentProfile),
+      profile: currentProfile
+        ? {
+            tenant_id: currentProfile.tenant_id,
+            full_name: currentProfile.full_name,
+            email: currentProfile.email,
+            role: currentProfile.role,
+            can_view_costs: currentProfile.can_view_costs,
+            active: currentProfile.active,
+          }
+        : null,
+    };
+
+    cookieStore.set("sa_original_profile", JSON.stringify(snapshot), {
       path: "/",
       httpOnly: true,
+      sameSite: "lax",
       maxAge: 60 * 60 * 24,
     });
   }
@@ -475,19 +503,49 @@ export async function stopImpersonationAction() {
   const admin = createAdminClient();
   const cookieStore = await cookies();
 
-  const originalTenantId = cookieStore.get("sa_original_tenant_id")?.value;
+  const snapshotRaw = cookieStore.get("sa_original_profile")?.value;
+  let restored = false;
 
-  if (originalTenantId) {
-    await admin
-      .from("profiles")
-      .update({ tenant_id: originalTenantId })
-      .eq("id", user.id);
+  if (snapshotRaw) {
+    try {
+      const snapshot = JSON.parse(snapshotRaw) as OriginalProfileSnapshot;
+      if (!snapshot.hadProfile) {
+        await admin.from("profiles").delete().eq("id", user.id);
+        restored = true;
+      } else if (snapshot.profile) {
+        await admin
+          .from("profiles")
+          .update({
+            tenant_id: snapshot.profile.tenant_id,
+            full_name: snapshot.profile.full_name,
+            email: snapshot.profile.email,
+            role: snapshot.profile.role,
+            can_view_costs: snapshot.profile.can_view_costs,
+            active: snapshot.profile.active,
+          })
+          .eq("id", user.id);
+        restored = true;
+      }
+    } catch {
+      // Fallback abaixo caso o cookie esteja corrompido
+    }
+  }
+
+  if (!restored) {
+    const originalTenantId = cookieStore.get("sa_original_tenant_id")?.value;
+    if (originalTenantId) {
+      await admin
+        .from("profiles")
+        .update({ tenant_id: originalTenantId })
+        .eq("id", user.id);
+    }
   }
 
   cookieStore.delete("sa_impersonate_active");
   cookieStore.delete("sa_impersonate_tenant_name");
   cookieStore.delete("sa_impersonate_tenant_id");
   cookieStore.delete("sa_original_tenant_id");
+  cookieStore.delete("sa_original_profile");
 
   revalidatePath("/", "layout");
   redirect("/super-admin");
@@ -510,7 +568,7 @@ export async function saveAnnouncementAction(
   }
 
   try {
-    const announcementsTable = (admin as any).from("system_announcements");
+    const announcementsTable = fromSystemAnnouncements(admin);
     const { data: existing } = await announcementsTable
       .select("id")
       .neq("title", "[SYS_AUDIT_LOGS]")

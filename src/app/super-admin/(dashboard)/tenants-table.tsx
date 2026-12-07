@@ -320,7 +320,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
     });
   };
 
-  const handleGenerateAccessLink = (email: string, tenantName: string, tenantId?: string) => {
+  const handleGenerateAccessLink = (email: string, tenantName: string) => {
     setAccessLinkState({
       open: true,
       tenantName,
@@ -331,7 +331,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
 
     startTransition(async () => {
       try {
-        const res = await generateAdminAccessLinkAction(email, tenantName, tenantId);
+        const res = await generateAdminAccessLinkAction(email);
         if (res.ok) {
           setAccessLinkState((prev) => ({
             ...prev,
@@ -909,8 +909,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
                                   onClick={() =>
                                     handleGenerateAccessLink(
                                       t.primaryAdmin!.email,
-                                      t.name,
-                                      t.id
+                                      t.name
                                     )
                                   }
                                   className="cursor-pointer text-indigo-600 dark:text-indigo-400"
@@ -1015,6 +1014,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Editar Assinatura e MRR Customizado */}
       {selectedTenant && (
         <EditTenantDialog
+          key={selectedTenant.id}
           tenant={selectedTenant}
           onClose={() => setSelectedTenant(null)}
           onDelete={() => setDeleteTenantTarget(selectedTenant)}
@@ -1024,6 +1024,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Lembrete de Cobrança WhatsApp */}
       {whatsAppTenant && (
         <WhatsAppReminderDialog
+          key={whatsAppTenant.id}
           tenant={whatsAppTenant}
           onClose={() => setWhatsAppTenant(null)}
         />
@@ -1032,10 +1033,11 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Lista de Usuários da Empresa */}
       {viewUsersTenant && (
         <TenantUsersDialog
+          key={viewUsersTenant.id}
           tenant={viewUsersTenant}
           onClose={() => setViewUsersTenant(null)}
           onGenerateAccessLink={(email) =>
-            handleGenerateAccessLink(email, viewUsersTenant.name, viewUsersTenant.id)
+            handleGenerateAccessLink(email, viewUsersTenant.name)
           }
         />
       )}
@@ -1043,6 +1045,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Visão 360° e Saúde da Empresa */}
       {healthTenant && (
         <TenantHealthDialog
+          key={healthTenant.id}
           tenant={healthTenant}
           onClose={() => setHealthTenant(null)}
           onImpersonate={() => handleImpersonate(healthTenant)}
@@ -1094,6 +1097,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Alterar Limite de Vagas */}
       {maxUsersTenant && (
         <MaxUsersDialog
+          key={maxUsersTenant.id}
           tenant={maxUsersTenant}
           onClose={() => setMaxUsersTenant(null)}
         />
@@ -1102,6 +1106,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       {/* Dialog: Excluir Empresa */}
       {deleteTenantTarget && (
         <DeleteTenantDialog
+          key={deleteTenantTarget.id}
           tenant={deleteTenantTarget}
           onClose={() => setDeleteTenantTarget(null)}
         />

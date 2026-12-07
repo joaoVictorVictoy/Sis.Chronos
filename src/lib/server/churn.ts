@@ -3,13 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/session";
 import {
   monthlyEquivalent,
+  monthsBetween,
   TERMINATION_REASON_LABELS,
   TERMINATION_SUB_REASON_LABELS,
   type TerminationReason,
   type TerminationSubReason,
 } from "@/lib/contracts";
 import type { Period } from "@/lib/periods";
-import type { ContractPeriodicity, Tables } from "@/lib/database.types";
+import type { ContractPeriodicity } from "@/lib/database.types";
 
 export type ChurnContractItem = {
   id: string;
@@ -68,7 +69,7 @@ export async function getChurnReport(period: Period): Promise<ChurnReport> {
   const [{ data: activeContracts }, { data: terminatedContracts }] = await Promise.all([
     supabase
       .from("contracts")
-      .select("id, amount, periodicity")
+      .select("id, amount, periodicity, start_date, end_date")
       .eq("status", "ativo"),
     supabase
       .from("contracts")
@@ -79,7 +80,13 @@ export async function getChurnReport(period: Period): Promise<ChurnReport> {
   ]);
 
   const activeMrr = (activeContracts ?? []).reduce(
-    (acc, c) => acc + monthlyEquivalent(Number(c.amount), c.periodicity),
+    (acc, c) =>
+      acc +
+      monthlyEquivalent(
+        Number(c.amount),
+        c.periodicity,
+        c.end_date ? monthsBetween(c.start_date, c.end_date) : null,
+      ),
     0,
   );
 
@@ -90,10 +97,18 @@ export async function getChurnReport(period: Period): Promise<ChurnReport> {
   });
 
   const contracts: ChurnContractItem[] = inPeriodContracts.map((c) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const client = c.clients as any;
+    const client = c.clients as unknown as {
+      id: string;
+      legal_name: string;
+      trade_name: string | null;
+    } | null;
     const clientName = client?.trade_name || client?.legal_name || "Cliente";
-    const monthlyRevenue = monthlyEquivalent(Number(c.amount), c.periodicity);
+    const projectEnd = c.end_date || c.terminated_at;
+    const monthlyRevenue = monthlyEquivalent(
+      Number(c.amount),
+      c.periodicity,
+      projectEnd ? monthsBetween(c.start_date, projectEnd) : null,
+    );
     const isRegularEnd = c.termination_reason === "termino_prazo";
 
     return {

@@ -104,30 +104,32 @@ export async function createTimeEntryAction(_prev: ActionState, formData: FormDa
     }
   }
 
-  const { error } = await supabase.from("time_entries").insert({
-    tenant_id: tenant.id,
-    employee_id: targetEmployeeId,
-    client_id: clientId,
-    contract_id: contractId,
-    activity_id: parsed.data.activityId,
-    entry_date: parsed.data.entryDate,
-    start_time: parsed.data.startTime,
-    end_time: parsed.data.endTime,
-    minutes: computed.minutes,
-    description: parsed.data.description,
-  });
+  const { data: inserted, error } = await supabase
+    .from("time_entries")
+    .insert({
+      tenant_id: tenant.id,
+      employee_id: targetEmployeeId,
+      client_id: clientId,
+      contract_id: contractId,
+      activity_id: parsed.data.activityId,
+      entry_date: parsed.data.entryDate,
+      start_time: parsed.data.startTime,
+      end_time: parsed.data.endTime,
+      minutes: computed.minutes,
+      description: parsed.data.description,
+    })
+    .select("status")
+    .single();
   if (error) return { error: translateError(error) };
 
   revalidatePath("/apontamentos");
   revalidatePath("/dashboard");
 
-  const entryEndMs = new Date(`${parsed.data.entryDate}T${parsed.data.endTime || "23:59:59"}`).getTime();
-  const isWithin24h = Date.now() <= entryEndMs + 24 * 60 * 60 * 1000;
-
   return {
-    success: isWithin24h
-      ? "Apontamento registrado e aprovado automaticamente (dentro do prazo de 24h)."
-      : "Apontamento registrado (aguardando aprovação do gestor).",
+    success:
+      inserted?.status === "aprovado"
+        ? "Apontamento registrado e aprovado automaticamente (dentro do prazo de 24h)."
+        : "Apontamento registrado (aguardando aprovação do gestor).",
   };
 }
 

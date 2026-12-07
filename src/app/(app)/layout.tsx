@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireContext, ROLE_LABELS } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { fromSystemAnnouncements } from "@/lib/supabase/announcements";
 import { getPendingCounts } from "@/lib/pending-actions";
 import { stopImpersonationAction } from "@/app/super-admin/(dashboard)/actions";
 import { cn } from "@/lib/utils";
@@ -25,10 +26,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   let activeAnnouncement: { title: string; message: string; type: string } | null = null;
   try {
-    const { data: ann } = await (supabase as any)
-      .from("system_announcements")
+    const { data: ann } = await fromSystemAnnouncements(supabase)
       .select("title, message, type")
       .eq("is_active", true)
+      .neq("title", "[SYS_AUDIT_LOGS]")
+      .neq("title", "[SYS_PLATFORM_SETTINGS]")
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();

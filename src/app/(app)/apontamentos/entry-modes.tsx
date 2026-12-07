@@ -23,6 +23,10 @@ const MODES = [
 
 type Mode = (typeof MODES)[number]["id"];
 
+function computeTimerElapsedSeconds(elapsed: number, startedAt: number | null): number {
+  return elapsed + (startedAt ? (Date.now() - startedAt) / 1000 : 0);
+}
+
 /** Alterna entre cronômetro e lançamento manual, mantendo todas as informações selecionadas. */
 export function EntryModes({
   clients,
@@ -66,6 +70,7 @@ export function EntryModes({
   }, [timer.areaId, timer.activityId, activities]);
 
   // Estado compartilhado entre cronômetro e lançamento manual
+  const [hydratedFromTimer, setHydratedFromTimer] = useState<boolean>(Boolean(raw));
   const [selectedClientId, setSelectedClientId] = useState<string>(initialClientId);
   const [selectedAreaId, setSelectedAreaId] = useState<string>(initialAreaId);
   const [selectedActivityId, setSelectedActivityId] = useState<string>(timer.activityId || "");
@@ -76,11 +81,20 @@ export function EntryModes({
   const [endTime, setEndTime] = useState<string>("");
   const [useInterval, setUseInterval] = useState<boolean>(false);
 
+  // Hidrata seleções do cronômetro salvo no localStorage após o mount no cliente
+  if (!hydratedFromTimer && raw) {
+    setHydratedFromTimer(true);
+    if (!selectedClientId && initialClientId) setSelectedClientId(initialClientId);
+    if (!selectedAreaId && initialAreaId) setSelectedAreaId(initialAreaId);
+    if (!selectedActivityId && timer.activityId) setSelectedActivityId(timer.activityId);
+    if (!description && timer.description) setDescription(timer.description);
+  }
+
   // Ao trocar para inserção manual, preserva todas as seleções e, se houver tempo no cronômetro,
   // pré-preenche o campo de duração caso esteja vazio
   const handleModeSwitch = (nextMode: Mode) => {
     if (nextMode === "manual" && mode === "cronometro") {
-      const seconds = timer.elapsed + (timer.startedAt ? (Date.now() - timer.startedAt) / 1000 : 0);
+      const seconds = computeTimerElapsedSeconds(timer.elapsed, timer.startedAt);
       if (seconds >= 60 && !duration) {
         const minutes = Math.max(1, Math.round(seconds / 60));
         setDuration(minutesToInput(minutes));

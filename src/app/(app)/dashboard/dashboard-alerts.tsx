@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   AlertTriangleIcon,
   EyeIcon,
@@ -13,6 +13,44 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Alert, AlertLevel } from "@/lib/alerts";
+
+const STORAGE_KEY = "dashboard_alerts_hidden";
+const alertsListeners = new Set<() => void>();
+
+function subscribeAlertsHidden(callback: () => void) {
+  alertsListeners.add(callback);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    alertsListeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getAlertsHiddenSnapshot(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function getAlertsHiddenServerSnapshot(): boolean {
+  return false;
+}
+
+function setAlertsHidden(next: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(next));
+  } catch {
+    // Silencia caso localStorage não esteja acessível
+  }
+  for (const listener of alertsListeners) {
+    listener();
+  }
+}
 
 const ALERT_ICON: Record<AlertLevel, React.ComponentType<{ className?: string }>> = {
   critico: OctagonAlertIcon,
@@ -27,29 +65,14 @@ const ALERT_COLOR: Record<AlertLevel, string> = {
 };
 
 export function DashboardAlerts({ alerts }: { alerts: Alert[] }) {
-  const [isHidden, setIsHidden] = useState<boolean>(false);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("dashboard_alerts_hidden");
-      if (stored === "true") {
-        setIsHidden(true);
-      }
-    } catch {
-      // Silencia caso localStorage não esteja acessível
-    }
-  }, []);
+  const isHidden = useSyncExternalStore(
+    subscribeAlertsHidden,
+    getAlertsHiddenSnapshot,
+    getAlertsHiddenServerSnapshot,
+  );
 
   const toggleHidden = () => {
-    setIsHidden((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("dashboard_alerts_hidden", String(next));
-      } catch {
-        // Silencia caso localStorage não esteja acessível
-      }
-      return next;
-    });
+    setAlertsHidden(!isHidden);
   };
 
   if (alerts.length === 0) return null;

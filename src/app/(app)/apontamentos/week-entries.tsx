@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
+import { useActionState, useMemo, useState, useTransition } from "react";
 import {
   AlertTriangleIcon,
   BriefcaseIcon,
@@ -76,8 +76,11 @@ const STATUS_LABEL: Record<TimeEntryStatus, string> = {
 function isEntryWithin24Hours(entryDate: string, endTime: string | null): boolean {
   try {
     const timeStr = endTime ? (endTime.length === 5 ? `${endTime}:00` : endTime) : "23:59:59";
-    const endDateTime = new Date(`${entryDate}T${timeStr}`);
-    const timeMs = isNaN(endDateTime.getTime()) ? new Date(entryDate).getTime() : endDateTime.getTime();
+    const hasOffset = /[zZ]|[+-]\d{2}:\d{2}$/.test(timeStr);
+    const endDateTime = new Date(`${entryDate}T${timeStr}${hasOffset ? "" : "-03:00"}`);
+    const timeMs = isNaN(endDateTime.getTime())
+      ? new Date(`${entryDate}T23:59:59-03:00`).getTime()
+      : endDateTime.getTime();
     return Date.now() <= timeMs + 24 * 60 * 60 * 1000;
   } catch {
     return false;
@@ -111,11 +114,13 @@ function EntryRow({
   const [state, setState] = useState<ActionState>(initialActionState);
   const [isEditPending, startEditTransition] = useTransition();
   const [deleteState, deleteAction] = useActionState(deleteTimeEntryAction, initialActionState);
-  const [reqDelState, reqDelAction] = useActionState(requestTimeEntryDeletionAction, initialActionState);
+  const [reqDelState, setReqDelState] = useState<ActionState>(initialActionState);
+  const [isReqDelPending, startReqDelTransition] = useTransition();
   const [cancelDelState, cancelDelAction] = useActionState(cancelTimeEntryDeletionAction, initialActionState);
   const [reviewDelState, reviewDelAction] = useActionState(reviewDeletionAction, initialActionState);
 
   const contract = contracts.find((c) => c.id === entry.contract_id);
+  const client = entry.client_id ? clients.find((c) => c.id === entry.client_id) : undefined;
   const activity = activities.find((a) => a.id === entry.activity_id);
   const isManagerUser = role ? isManager(role) : false;
   const canEdit = !locked;
@@ -138,11 +143,17 @@ function EntryRow({
     });
   };
 
-  useEffect(() => {
-    if (reqDelState.success) {
-      setRequestingDeletion(false);
-    }
-  }, [reqDelState.success]);
+  const handleRequestDeletionSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startReqDelTransition(async () => {
+      const result = await requestTimeEntryDeletionAction(reqDelState, formData);
+      setReqDelState(result);
+      if (result.success) {
+        setRequestingDeletion(false);
+      }
+    });
+  };
 
   if (editing) {
     return (
@@ -194,7 +205,7 @@ function EntryRow({
   if (requestingDeletion) {
     return (
       <div className="grid gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3.5">
-        <form action={reqDelAction} className="grid gap-3">
+        <form onSubmit={handleRequestDeletionSubmit} className="grid gap-3">
           <input type="hidden" name="id" value={entry.id} />
           <FormAlert state={reqDelState} />
           <div>
@@ -214,7 +225,7 @@ function EntryRow({
             />
           </Field>
           <div className="flex items-center gap-2">
-            <SubmitButton size="sm" variant="destructive">
+            <SubmitButton size="sm" variant="destructive" pending={isReqDelPending}>
               Enviar solicitação ao gestor
             </SubmitButton>
             <Button type="button" variant="ghost" size="sm" onClick={() => setRequestingDeletion(false)}>
@@ -239,7 +250,7 @@ function EntryRow({
             <p className="font-medium">
               {formatHours(entry.minutes / 60)}
               <span className="ml-2 font-normal">
-                {contract ? `${contract.clientName} · ${contract.name}` : "Interno"}
+                {contract ? `${contract.clientName} · ${contract.name}` : client ? client.name : "Interno"}
               </span>
             </p>
             {showEmployee && entry.employees?.full_name ? (
@@ -515,6 +526,14 @@ export function WeekEntries({
     return map;
   }, [contracts]);
 
+  const clientNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of clients) {
+      map.set(c.id, c.name);
+    }
+    return map;
+  }, [clients]);
+
   const byEmployeeWeek = useMemo(() => {
     const map = new Map<
       string,
@@ -565,7 +584,10 @@ export function WeekEntries({
       }
     >();
     for (const e of entries) {
-      const companyName = (e.contract_id && contractClientMap.get(e.contract_id)) || "Interno";
+      const companyName =
+        (e.contract_id && contractClientMap.get(e.contract_id)) ||
+        (e.client_id && clientNameMap.get(e.client_id)) ||
+        "Interno";
       let item = map.get(companyName);
       if (!item) {
         item = {
@@ -583,7 +605,7 @@ export function WeekEntries({
       item.daysMinutes[e.entry_date] = (item.daysMinutes[e.entry_date] ?? 0) + e.minutes;
     }
     return Array.from(map.values()).sort((a, b) => b.totalMinutes - a.totalMinutes);
-  }, [entries, contractClientMap]);
+  }, [entries, contractClientMap, clientNameMap]);
 
   return (
     <Card>

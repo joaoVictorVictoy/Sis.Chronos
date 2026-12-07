@@ -4,7 +4,6 @@ import {
   AlertTriangleIcon,
   CheckCircle2Icon,
   DollarSignIcon,
-  HelpCircleIcon,
   ShieldAlertIcon,
   TrendingDownIcon,
   UsersIcon,

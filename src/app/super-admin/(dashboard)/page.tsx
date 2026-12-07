@@ -1,5 +1,8 @@
 import { requireSuperAdmin } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fromSystemAnnouncements } from "@/lib/supabase/announcements";
+import { todayISO } from "@/lib/format";
+import { addDays } from "@/lib/time";
 import type { Tables } from "@/lib/database.types";
 import { getConfiguredSuperAdminEmails, getSubscriptionInfo } from "@/lib/subscription/status";
 import { calculateTenantMrr } from "@/lib/subscription/mrr";
@@ -28,7 +31,7 @@ function rolePriority(role: string): number {
 }
 
 function diffDaysFromToday(isoDate: string): number {
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = todayISO();
   const todayMs = new Date(`${todayStr}T12:00:00Z`).getTime();
   const targetMs = new Date(`${isoDate.slice(0, 10)}T12:00:00Z`).getTime();
   if (!Number.isFinite(targetMs)) return 9999;
@@ -82,7 +85,7 @@ export default async function SuperAdminPage() {
   }
 
   // 3. Apontamentos recentes (últimos 30 dias) paginados para engajamento por tenant e total global
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+  const thirtyDaysAgo = addDays(todayISO(), -30);
   const entriesByTenant = new Map<
     string,
     { count: number; minutes: number; lastEntryDate: string | null }
@@ -228,8 +231,7 @@ export default async function SuperAdminPage() {
   // 5. Busca comunicado do sistema (ignora registros de configurações internas)
   let announcement = null;
   try {
-    const { data: ann } = await (admin as any)
-      .from("system_announcements")
+    const { data: ann } = await fromSystemAnnouncements(admin)
       .select("id, title, message, type, is_active")
       .neq("title", "[SYS_AUDIT_LOGS]")
       .neq("title", "[SYS_PLATFORM_SETTINGS]")

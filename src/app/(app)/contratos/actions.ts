@@ -147,11 +147,28 @@ export async function terminateContractAction(_prev: ActionState, formData: Form
 
   const { data: contract, error: contractErr } = await supabase
     .from("contracts")
-    .select("id, client_id, name")
+    .select("id, client_id, name, start_date")
     .eq("id", parsed.data.contractId)
     .single();
 
   if (contractErr || !contract) return { error: "Contrato não encontrado." };
+
+  const targetContracts = terminateAllClientContracts
+    ? (
+        await supabase
+          .from("contracts")
+          .select("id, name, start_date")
+          .eq("client_id", contract.client_id)
+          .eq("status", "ativo")
+      ).data ?? [contract]
+    : [contract];
+
+  const startsAfterTermination = targetContracts.find((c) => parsed.data.terminatedAt < c.start_date);
+  if (startsAfterTermination) {
+    return {
+      error: `A data de encerramento não pode ser anterior ao início do contrato "${startsAfterTermination.name}" (${startsAfterTermination.start_date}).`,
+    };
+  }
 
   const terminationPayload = {
     status: "encerrado" as const,
@@ -211,11 +228,16 @@ export async function reopenContractAction(_prev: ActionState, formData: FormDat
 
   const { data: contract, error: contractErr } = await supabase
     .from("contracts")
-    .select("id, client_id")
+    .select("id, client_id, periodicity, end_date, terminated_at")
     .eq("id", parsed.data.contractId)
     .single();
 
   if (contractErr || !contract) return { error: "Contrato não encontrado." };
+
+  const shouldClearEndDate =
+    contract.periodicity !== "projeto" &&
+    contract.terminated_at !== null &&
+    contract.end_date === contract.terminated_at;
 
   const { error: updateErr } = await supabase
     .from("contracts")
@@ -226,6 +248,7 @@ export async function reopenContractAction(_prev: ActionState, formData: FormDat
       termination_notes: null,
       terminated_at: null,
       termination_penalty: null,
+      ...(shouldClearEndDate ? { end_date: null } : {}),
     })
     .eq("id", contract.id);
 

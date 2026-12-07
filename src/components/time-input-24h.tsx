@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type FocusEvent } from "react";
+import { useState, type ChangeEvent, type FocusEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -88,15 +88,10 @@ export function TimeInput24h({
 }: TimeInput24hProps) {
   const isControlled = value !== undefined;
   const [internalVal, setInternalVal] = useState<string>(value ?? defaultValue);
-
-  useEffect(() => {
-    if (isControlled) {
-      setInternalVal(value ?? "");
-    }
-  }, [isControlled, value]);
+  const displayValue = isControlled ? (value ?? "") : internalVal;
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const nextFormatted = formatTime24Digits(e.target.value, internalVal);
+    const nextFormatted = formatTime24Digits(e.target.value, displayValue);
     if (!isControlled) {
       setInternalVal(nextFormatted);
     }
@@ -120,7 +115,7 @@ export function TimeInput24h({
       name={name}
       type="text"
       inputMode="numeric"
-      value={isControlled ? (value ?? "") : internalVal}
+      value={displayValue}
       onChange={handleChange}
       onBlur={handleBlur}
       placeholder={placeholder}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { PencilIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +21,7 @@ import { EmptyState } from "@/components/page-header";
 import { CopyLink } from "@/components/copy-link";
 import { DeleteButton } from "@/components/delete-button";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
-import { initialActionState } from "@/lib/actions";
+import { initialActionState, type ActionState } from "@/lib/actions";
 import { formatCurrency, formatDate, formatHours } from "@/lib/format";
 import type { Tables } from "@/lib/database.types";
 import {
@@ -141,8 +142,10 @@ export function NewCostForm({
   defaultMonthlyHours: number;
   today: string;
 }) {
-  const [state, formAction] = useActionState(setEmployeeCostAction, initialActionState);
+  const [state, setState] = useState<ActionState>(initialActionState);
+  const [pending, startTransition] = useTransition();
 
+  const isExactDailyDefault = defaultMonthlyHours > 0 && defaultMonthlyHours % 21 === 0;
   // Calcula jornada diária padrão (base: 21 dias úteis)
   const initialDailyHours = defaultMonthlyHours > 0 ? Number((defaultMonthlyHours / 21).toFixed(2)) : 8;
 
@@ -157,7 +160,7 @@ export function NewCostForm({
   const [customMonthlyHours, setCustomMonthlyHours] = useState<string>(
     defaultMonthlyHours.toLocaleString("pt-BR")
   );
-  const [mode, setMode] = useState<"diaria" | "mensal">("diaria");
+  const [mode, setMode] = useState<"diaria" | "mensal">(isExactDailyDefault ? "diaria" : "mensal");
 
   // Cálculos financeiros e de jornada
   const dailyNum = parsePtBrNumber(dailyHours);
@@ -174,8 +177,23 @@ export function NewCostForm({
   const hourlyCost = calculatedMonthly > 0 ? totalMonthlyCost / calculatedMonthly : 0;
   const dailyCost = daysNum > 0 ? totalMonthlyCost / daysNum : 0;
 
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await setEmployeeCostAction(state, formData);
+      setState(result);
+      if (result.success) {
+        setSalary("");
+        setChargesPercent("");
+        setChargesAmount("");
+        setBenefits("");
+      }
+    });
+  };
+
   return (
-    <form action={formAction} className="grid gap-4 rounded-lg border p-4">
+    <form onSubmit={handleSubmit} className="grid gap-4 rounded-lg border p-4">
       <input type="hidden" name="employeeId" value={employeeId} />
       <input
         type="hidden"
@@ -313,7 +331,7 @@ export function NewCostForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton>Registrar custo</SubmitButton>
+        <SubmitButton pending={pending}>Registrar custo</SubmitButton>
         <button
           type="button"
           onClick={() => setMode(mode === "diaria" ? "mensal" : "diaria")}
@@ -328,38 +346,73 @@ export function NewCostForm({
   );
 }
 
+function formatCostFields(cost: Tables<"employee_costs">) {
+  const monthlyHoursNum = Number(cost.monthly_hours);
+  const isExactDaily = monthlyHoursNum > 0 && monthlyHoursNum % 21 === 0;
+  return {
+    validFrom: cost.valid_from,
+    validTo: cost.valid_to ?? "",
+    salary: Number(cost.monthly_salary).toLocaleString("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
+    chargesPercent:
+      Number(cost.charges_percent) > 0 ? Number(cost.charges_percent).toString().replace(".", ",") : "",
+    chargesAmount:
+      Number(cost.charges_amount) > 0
+        ? Number(cost.charges_amount).toLocaleString("pt-BR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : "",
+    benefits:
+      Number(cost.benefits) > 0
+        ? Number(cost.benefits).toLocaleString("pt-BR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : "",
+    dailyHours: (monthlyHoursNum / 21).toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
+    workingDays: "21",
+    customMonthlyHours: monthlyHoursNum.toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
+    mode: (isExactDaily ? "diaria" : "mensal") as "diaria" | "mensal",
+  };
+}
+
 export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
+  const initial = formatCostFields(cost);
   const [open, setOpen] = useState(false);
-  const [state, formAction] = useActionState(updateEmployeeCostAction, initialActionState);
+  const [state, setState] = useState<ActionState>(initialActionState);
+  const [pending, startTransition] = useTransition();
 
-  const [validFrom, setValidFrom] = useState(cost.valid_from);
-  const [validTo, setValidTo] = useState(cost.valid_to ?? "");
-  const [salary, setSalary] = useState(
-    Number(cost.monthly_salary).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  );
-  const [chargesPercent, setChargesPercent] = useState(
-    Number(cost.charges_percent) > 0 ? Number(cost.charges_percent).toString().replace(".", ",") : ""
-  );
-  const [chargesAmount, setChargesAmount] = useState(
-    Number(cost.charges_amount) > 0
-      ? Number(cost.charges_amount).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : ""
-  );
-  const [benefits, setBenefits] = useState(
-    Number(cost.benefits) > 0
-      ? Number(cost.benefits).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : ""
-  );
+  const [validFrom, setValidFrom] = useState(initial.validFrom);
+  const [validTo, setValidTo] = useState(initial.validTo);
+  const [salary, setSalary] = useState(initial.salary);
+  const [chargesPercent, setChargesPercent] = useState(initial.chargesPercent);
+  const [chargesAmount, setChargesAmount] = useState(initial.chargesAmount);
+  const [benefits, setBenefits] = useState(initial.benefits);
+  const [dailyHours, setDailyHours] = useState<string>(initial.dailyHours);
+  const [workingDays, setWorkingDays] = useState<string>(initial.workingDays);
+  const [customMonthlyHours, setCustomMonthlyHours] = useState<string>(initial.customMonthlyHours);
+  const [mode, setMode] = useState<"diaria" | "mensal">(initial.mode);
 
-  const initialDailyHours = Number(cost.monthly_hours) / 21;
-  const [dailyHours, setDailyHours] = useState<string>(
-    initialDailyHours.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
-  );
-  const [workingDays, setWorkingDays] = useState<string>("21");
-  const [customMonthlyHours, setCustomMonthlyHours] = useState<string>(
-    Number(cost.monthly_hours).toLocaleString("pt-BR")
-  );
-  const [mode, setMode] = useState<"diaria" | "mensal">("diaria");
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) {
+      const reset = formatCostFields(cost);
+      setState(initialActionState);
+      setValidFrom(reset.validFrom);
+      setValidTo(reset.validTo);
+      setSalary(reset.salary);
+      setChargesPercent(reset.chargesPercent);
+      setChargesAmount(reset.chargesAmount);
+      setBenefits(reset.benefits);
+      setDailyHours(reset.dailyHours);
+      setWorkingDays(reset.workingDays);
+      setCustomMonthlyHours(reset.customMonthlyHours);
+      setMode(reset.mode);
+    }
+  };
 
   const dailyNum = parsePtBrNumber(dailyHours);
   const daysNum = parsePtBrNumber(workingDays) || 21;
@@ -375,41 +428,21 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
   const hourlyCost = calculatedMonthly > 0 ? totalMonthlyCost / calculatedMonthly : 0;
   const dailyCost = daysNum > 0 ? totalMonthlyCost / daysNum : 0;
 
-  useEffect(() => {
-    if (state.success) {
-      setOpen(false);
-    }
-  }, [state.success]);
-
-  useEffect(() => {
-    if (open) {
-      setValidFrom(cost.valid_from);
-      setValidTo(cost.valid_to ?? "");
-      setSalary(
-        Number(cost.monthly_salary).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      );
-      setChargesPercent(
-        Number(cost.charges_percent) > 0 ? Number(cost.charges_percent).toString().replace(".", ",") : ""
-      );
-      setChargesAmount(
-        Number(cost.charges_amount) > 0
-          ? Number(cost.charges_amount).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-          : ""
-      );
-      setBenefits(
-        Number(cost.benefits) > 0
-          ? Number(cost.benefits).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-          : ""
-      );
-      const initDaily = Number(cost.monthly_hours) / 21;
-      setDailyHours(initDaily.toLocaleString("pt-BR", { maximumFractionDigits: 2 }));
-      setWorkingDays("21");
-      setCustomMonthlyHours(Number(cost.monthly_hours).toLocaleString("pt-BR"));
-    }
-  }, [open, cost]);
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await updateEmployeeCostAction(state, formData);
+      setState(result);
+      if (result.success) {
+        setOpen(false);
+        toast.success(result.success);
+      }
+    });
+  };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           <Button
@@ -434,7 +467,7 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
           </DialogDescription>
         </DialogHeader>
 
-        <form action={formAction} className="grid gap-4 py-2">
+        <form onSubmit={handleSubmit} className="grid gap-4 py-2">
           <input type="hidden" name="id" value={cost.id} />
           <input type="hidden" name="employeeId" value={cost.employee_id} />
           <input
@@ -601,8 +634,10 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
           </div>
 
           <DialogFooter className="mt-2">
-            <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
-            <SubmitButton>Salvar alterações</SubmitButton>
+            <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
+              Cancelar
+            </DialogClose>
+            <SubmitButton pending={pending}>Salvar alterações</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>

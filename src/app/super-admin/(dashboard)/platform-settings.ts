@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fromSystemAnnouncements } from "@/lib/supabase/announcements";
 
 export type PlatformSettings = {
   supportWhatsapp: string;
@@ -19,7 +20,7 @@ const DEFAULT_SETTINGS: PlatformSettings = {
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   try {
     const admin = createAdminClient();
-    const table = (admin as any).from("system_announcements");
+    const table = fromSystemAnnouncements(admin);
 
     const { data: record } = await table
       .select("message")
@@ -48,7 +49,7 @@ export async function savePlatformSettings(settings: Partial<PlatformSettings>):
   };
 
   const admin = createAdminClient();
-  const table = (admin as any).from("system_announcements");
+  const table = fromSystemAnnouncements(admin);
 
   const { data: record } = await table
     .select("id")

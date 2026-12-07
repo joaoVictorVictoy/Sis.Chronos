@@ -11,6 +11,28 @@ export type SubscriptionInfo = {
   formattedExpiration: string | null;
 };
 
+const BRT_TIMEZONE = "America/Sao_Paulo";
+
+/**
+ * Converte data de vencimento/trial para Date.
+ * Registros antigos salvos só como data ou meia-noite UTC (`T00:00:00Z`) são
+ * tratados como fim do dia em Brasília (`23:59:59-03:00`) para não expirar 1 dia antes.
+ */
+function parseExpirationDate(raw: string): Date {
+  const trimmed = raw.trim();
+  if (
+    /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ||
+    /^\d{4}-\d{2}-\d{2}T00:00:00(?:\.000)?(?:Z|\+00:00)$/.test(trimmed)
+  ) {
+    return new Date(`${trimmed.slice(0, 10)}T23:59:59-03:00`);
+  }
+  return new Date(trimmed);
+}
+
+function formatBrtDate(date: Date): string {
+  return date.toLocaleDateString("pt-BR", { timeZone: BRT_TIMEZONE });
+}
+
 export function getSubscriptionInfo(tenant: Tables<"tenants">): SubscriptionInfo {
   const status = tenant.subscription_status ?? "trialing";
   const billingMode = tenant.billing_mode ?? "manual";
@@ -34,7 +56,7 @@ export function getSubscriptionInfo(tenant: Tables<"tenants">): SubscriptionInfo
   // 2. Modo manual ativo
   if (status === "manual_active") {
     if (tenant.current_period_end) {
-      const expirationDate = new Date(tenant.current_period_end);
+      const expirationDate = parseExpirationDate(tenant.current_period_end);
       const diffDays = Math.ceil((expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
       const hasExpired = expirationDate.getTime() < now.getTime();
 
@@ -46,7 +68,7 @@ export function getSubscriptionInfo(tenant: Tables<"tenants">): SubscriptionInfo
         billingMode,
         statusLabel: hasExpired ? "Vencido" : "Ativo (Manual)",
         planTier,
-        formattedExpiration: expirationDate.toLocaleDateString("pt-BR"),
+        formattedExpiration: formatBrtDate(expirationDate),
       };
     }
 
@@ -64,7 +86,7 @@ export function getSubscriptionInfo(tenant: Tables<"tenants">): SubscriptionInfo
 
   // 3. Em período de teste (Trial)
   if (status === "trialing") {
-    const trialEnd = tenant.trial_ends_at ? new Date(tenant.trial_ends_at) : new Date(0);
+    const trialEnd = tenant.trial_ends_at ? parseExpirationDate(tenant.trial_ends_at) : new Date(0);
     const diffDays = Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     const isExpired = trialEnd.getTime() <= now.getTime();
 
@@ -76,7 +98,7 @@ export function getSubscriptionInfo(tenant: Tables<"tenants">): SubscriptionInfo
       billingMode,
       statusLabel: isExpired ? "Teste Expirado" : `Em teste (${Math.max(0, diffDays)} dias)`,
       planTier,
-      formattedExpiration: trialEnd.toLocaleDateString("pt-BR"),
+      formattedExpiration: formatBrtDate(trialEnd),
     };
   }
 
@@ -87,10 +109,10 @@ export function getSubscriptionInfo(tenant: Tables<"tenants">): SubscriptionInfo
     let isExpired = false;
 
     if (tenant.current_period_end) {
-      const expirationDate = new Date(tenant.current_period_end);
+      const expirationDate = parseExpirationDate(tenant.current_period_end);
       daysRemaining = Math.max(0, Math.ceil((expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
       isExpired = expirationDate.getTime() < now.getTime();
-      formattedExp = expirationDate.toLocaleDateString("pt-BR");
+      formattedExp = formatBrtDate(expirationDate);
     }
 
     return {
@@ -115,7 +137,7 @@ export function getSubscriptionInfo(tenant: Tables<"tenants">): SubscriptionInfo
     statusLabel: status === "canceled" ? "Cancelado" : "Pagamento Pendente",
     planTier,
     formattedExpiration: tenant.current_period_end
-      ? new Date(tenant.current_period_end).toLocaleDateString("pt-BR")
+      ? formatBrtDate(parseExpirationDate(tenant.current_period_end))
       : null,
   };
 }
