@@ -110,6 +110,15 @@ type SortOption =
   | "usage_desc"
   | "stale_asc";
 
+function isNextRedirectError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { digest?: unknown; message?: unknown };
+  return (
+    (typeof e.digest === "string" && e.digest.startsWith("NEXT_REDIRECT")) ||
+    e.message === "NEXT_REDIRECT"
+  );
+}
+
 function normalizeMemberRole(role: string): "admin" | "gestor" | "colaborador" {
   if (role === "admin") return "admin";
   if (role === "gestor" || role === "manager") return "gestor";
@@ -275,6 +284,9 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
       try {
         await impersonateTenantAction(tenant.id);
       } catch (err) {
+        if (isNextRedirectError(err)) {
+          throw err;
+        }
         const msg = err instanceof Error ? err.message : "Erro ao acessar workspace.";
         toast.error(msg);
       }
@@ -293,6 +305,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
         );
         setConfirmToggleTenant(null);
       } catch (err) {
+        if (isNextRedirectError(err)) throw err;
         toast.error(err instanceof Error ? err.message : "Erro ao atualizar status.");
       }
     });
@@ -305,6 +318,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
         toast.success(`Teste de "${tenant.name}" prorrogado por +${days} dias.`);
         setConfirmTrialState(null);
       } catch (err) {
+        if (isNextRedirectError(err)) throw err;
         toast.error(err instanceof Error ? err.message : "Erro ao prorrogar teste.");
       }
     });
@@ -320,6 +334,7 @@ export function TenantsTable({ tenants }: { tenants: TenantRowData[] }) {
         );
         setConfirmRenewState(null);
       } catch (err) {
+        if (isNextRedirectError(err)) throw err;
         toast.error(err instanceof Error ? err.message : "Erro ao renovar assinatura.");
       }
     });
