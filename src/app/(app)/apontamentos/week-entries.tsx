@@ -110,6 +110,8 @@ function EntryRow({
   role?: AppRole;
   showEmployee?: boolean;
 }) {
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
   const [editing, setEditing] = useState(false);
   const [requestingDeletion, setRequestingDeletion] = useState(false);
 
@@ -166,12 +168,20 @@ function EntryRow({
 
           {!isManagerUser && (entry.status === "aprovado" || entry.status === "rejeitado" || !isWithin24h) && (
             <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
-              <strong>Atenção:</strong> Como este apontamento já passou do prazo de 24 horas ou já foi aprovado, ao salvar a alteração ele voltará para o status <strong>Pendente</strong> para nova aprovação do gestor.
+              {isEn ? (
+                <>
+                  <strong>Heads up:</strong> Since this entry is older than 24 hours or already approved, saving changes will set its status back to <strong>Pending</strong> for manager approval.
+                </>
+              ) : (
+                <>
+                  <strong>Atenção:</strong> Como este apontamento já passou do prazo de 24 horas ou já foi aprovado, ao salvar a alteração ele voltará para o status <strong>Pendente</strong> para nova aprovação do gestor.
+                </>
+              )}
             </div>
           )}
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field label="Data" htmlFor={`date-${entry.id}`} errors={state.fieldErrors?.entryDate}>
+            <Field label={dict.common.date} htmlFor={`date-${entry.id}`} errors={state.fieldErrors?.entryDate}>
               <Input id={`date-${entry.id}`} name="entryDate" type="date" defaultValue={entry.entry_date} required />
             </Field>
             <CascadeSelectors
@@ -185,18 +195,20 @@ function EntryRow({
               defaultActivityId={entry.activity_id}
               showBillable={isManagerUser}
             />
-            <Field label="Duração" htmlFor={`duration-${entry.id}`} errors={state.fieldErrors?.duration}>
+            <Field label={dict.timeEntries.durationLabel} htmlFor={`duration-${entry.id}`} errors={state.fieldErrors?.duration}>
               <Input id={`duration-${entry.id}`} name="duration" defaultValue={minutesToInput(entry.minutes)} required />
             </Field>
           </div>
-          <Field label="Descrição" htmlFor={`desc-${entry.id}`}>
+          <Field label={dict.common.description} htmlFor={`desc-${entry.id}`}>
             <Input id={`desc-${entry.id}`} name="description" defaultValue={entry.description ?? ""} />
           </Field>
           <div className="flex items-center gap-2">
-            <SubmitButton size="sm" pending={isEditPending}>Salvar alteração</SubmitButton>
+            <SubmitButton size="sm" pending={isEditPending}>
+              {isEn ? "Save changes" : "Salvar alteração"}
+            </SubmitButton>
             <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
               <XIcon />
-              Cancelar
+              {dict.common.cancel}
             </Button>
           </div>
         </form>
@@ -211,28 +223,39 @@ function EntryRow({
           <input type="hidden" name="id" value={entry.id} />
           <FormAlert state={reqDelState} />
           <div>
-            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Solicitar exclusão ao gestor / administrador</p>
+            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+              {isEn ? "Request deletion from manager / admin" : "Solicitar exclusão ao gestor / administrador"}
+            </p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Este apontamento possui mais de 24 horas ({formatHours(entry.minutes / 60)} em {formatDate(entry.entry_date)}).
-              Informe o motivo para que o gestor ou administrador possa avaliar e aprovar a exclusão.
+              {isEn
+                ? `This entry is older than 24 hours (${formatHours(entry.minutes / 60)} on ${formatDate(entry.entry_date, locale)}). Provide a reason so a manager or admin can review and approve deletion.`
+                : `Este apontamento possui mais de 24 horas (${formatHours(entry.minutes / 60)} em ${formatDate(entry.entry_date, locale)}). Informe o motivo para que o gestor ou administrador possa avaliar e aprovar a exclusão.`}
             </p>
           </div>
-          <Field label="Motivo da exclusão" htmlFor={`del-reason-${entry.id}`} errors={reqDelState.fieldErrors?.reason}>
+          <Field
+            label={isEn ? "Deletion reason" : "Motivo da exclusão"}
+            htmlFor={`del-reason-${entry.id}`}
+            errors={reqDelState.fieldErrors?.reason}
+          >
             <Input
               id={`del-reason-${entry.id}`}
               name="reason"
-              placeholder="Ex.: Lançado por engano / Horas duplicadas no contrato errado"
+              placeholder={
+                isEn
+                  ? "e.g., Logged by mistake / Duplicate hours under wrong contract"
+                  : "Ex.: Lançado por engano / Horas duplicadas no contrato errado"
+              }
               required
               minLength={3}
             />
           </Field>
           <div className="flex items-center gap-2">
             <SubmitButton size="sm" variant="destructive" pending={isReqDelPending}>
-              Enviar solicitação ao gestor
+              {isEn ? "Send request to manager" : "Enviar solicitação ao gestor"}
             </SubmitButton>
             <Button type="button" variant="ghost" size="sm" onClick={() => setRequestingDeletion(false)}>
               <XIcon />
-              Cancelar
+              {dict.common.cancel}
             </Button>
           </div>
         </form>
@@ -252,7 +275,7 @@ function EntryRow({
             <p className="font-medium">
               {formatHours(entry.minutes / 60)}
               <span className="ml-2 font-normal">
-                {contract ? `${contract.clientName} · ${contract.name}` : client ? client.name : "Interno"}
+                {contract ? `${contract.clientName} · ${contract.name}` : client ? client.name : dict.common.internal}
               </span>
             </p>
             {showEmployee && entry.employees?.full_name ? (
@@ -263,15 +286,17 @@ function EntryRow({
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            {activity?.name ?? "Atividade"}
-            {isManagerUser && !entry.billable ? " · não faturável" : ""}
+            {activity?.name ?? dict.common.activity}
+            {isManagerUser && !entry.billable ? ` · ${dict.common.nonBillable.toLowerCase()}` : ""}
             {entry.description ? ` · ${entry.description}` : ""}
             {entry.start_time && entry.end_time
               ? ` · ${entry.start_time.slice(0, 5)}–${entry.end_time.slice(0, 5)}`
               : ""}
           </p>
           {entry.status === "rejeitado" && entry.review_comment ? (
-            <p className="text-xs text-destructive font-medium">Motivo da rejeição: {entry.review_comment}</p>
+            <p className="text-xs text-destructive font-medium">
+              {dict.timeEntries.rejectionReason} {entry.review_comment}
+            </p>
           ) : null}
           {deleteState.error ? <p className="text-xs text-destructive">{deleteState.error}</p> : null}
           {cancelDelState.error ? <p className="text-xs text-destructive">{cancelDelState.error}</p> : null}
@@ -281,7 +306,7 @@ function EntryRow({
         <div className="flex flex-wrap items-center gap-2">
           {isDeletionRequested ? (
             <Badge variant="destructive" className="border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300">
-              Exclusão solicitada
+              {dict.timeEntries.deletionRequested}
             </Badge>
           ) : entry.status === "pendente" ? (
             <Badge
@@ -289,10 +314,12 @@ function EntryRow({
               className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 gap-1 font-medium"
             >
               <ClockIcon className="size-3 text-amber-500 animate-pulse shrink-0" />
-              Pendente
+              {dict.common.entryStatus.pendente}
             </Badge>
           ) : (
-            <Badge variant={STATUS_VARIANT[entry.status]}>{STATUS_LABEL[entry.status]}</Badge>
+            <Badge variant={STATUS_VARIANT[entry.status]}>
+              {dict.common.entryStatus[entry.status] ?? STATUS_LABEL[entry.status]}
+            </Badge>
           )}
 
           {/* Quando HÁ solicitação de exclusão */}
@@ -306,9 +333,9 @@ function EntryRow({
                   value="aprovar"
                   size="xs"
                   variant="destructive"
-                  title="Aprovar exclusão (apaga o apontamento)"
+                  title={isEn ? "Approve deletion (removes entry)" : "Aprovar exclusão (apaga o apontamento)"}
                 >
-                  Aprovar exclusão
+                  {isEn ? "Approve deletion" : "Aprovar exclusão"}
                 </Button>
                 <Button
                   type="submit"
@@ -316,16 +343,16 @@ function EntryRow({
                   value="rejeitar"
                   size="xs"
                   variant="outline"
-                  title="Rejeitar exclusão (mantém o apontamento)"
+                  title={isEn ? "Reject deletion (keeps entry)" : "Rejeitar exclusão (mantém o apontamento)"}
                 >
-                  Rejeitar exclusão
+                  {isEn ? "Reject deletion" : "Rejeitar exclusão"}
                 </Button>
               </form>
             ) : (
               <form action={cancelDelAction}>
                 <input type="hidden" name="id" value={entry.id} />
-                <Button type="submit" variant="outline" size="xs" title="Cancelar solicitação de exclusão">
-                  Cancelar solicitação
+                <Button type="submit" variant="outline" size="xs" title={dict.timeEntries.cancelDeletion}>
+                  {dict.timeEntries.cancelDeletion}
                 </Button>
               </form>
             )
@@ -338,8 +365,8 @@ function EntryRow({
                   size="icon-sm"
                   type="button"
                   onClick={() => setEditing(true)}
-                  aria-label="Alterar apontamento"
-                  title="Alterar dados deste apontamento"
+                  aria-label={dict.common.edit}
+                  title={isEn ? "Edit time entry" : "Alterar dados deste apontamento"}
                   className="text-muted-foreground hover:text-foreground hover:bg-muted/80"
                 >
                   <PencilIcon className="size-3.5" />
@@ -351,7 +378,7 @@ function EntryRow({
                   <form
                     action={deleteAction}
                     onSubmit={(e) => {
-                      if (!confirm("Deseja realmente apagar este apontamento?")) {
+                      if (!confirm(isEn ? "Delete this time entry?" : "Deseja realmente apagar este apontamento?")) {
                         e.preventDefault();
                       }
                     }}
@@ -361,8 +388,8 @@ function EntryRow({
                       variant="ghost"
                       size="icon-sm"
                       type="submit"
-                      aria-label="Apagar apontamento"
-                      title="Apagar apontamento diretamente"
+                      aria-label={dict.common.delete}
+                      title={isEn ? "Delete time entry" : "Apagar apontamento diretamente"}
                       className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                     >
                       <Trash2Icon className="size-3.5" />
@@ -374,8 +401,12 @@ function EntryRow({
                     size="icon-sm"
                     type="button"
                     onClick={() => setRequestingDeletion(true)}
-                    aria-label="Solicitar exclusão do apontamento"
-                    title="Passou de 24 horas: solicitar aprovação do gestor para apagar"
+                    aria-label={dict.timeEntries.requestDeletion}
+                    title={
+                      isEn
+                        ? "Older than 24 hours: request manager approval to delete"
+                        : "Passou de 24 horas: solicitar aprovação do gestor para apagar"
+                    }
                     className="text-muted-foreground hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-500/10"
                   >
                     <Trash2Icon className="size-3.5" />
@@ -391,7 +422,7 @@ function EntryRow({
         <div className="flex items-start gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-800 dark:text-amber-300">
           <AlertTriangleIcon className="mt-0.5 size-3 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>
-            <strong>Justificativa da exclusão:</strong> {entry.deletion_reason}
+            <strong>{isEn ? "Deletion reason:" : "Justificativa da exclusão:"}</strong> {entry.deletion_reason}
           </span>
         </div>
       ) : null}
@@ -736,6 +767,9 @@ export function WeekEntries({
         {/* 7 dias da semana com clique para selecionar dia */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
           {days.map((day, i) => {
+            const weekdayLabels = isEn
+              ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+              : WEEKDAY_LABELS;
             const dayEntries = entries.filter((e) => e.entry_date === day);
             const dayMinutes = dayEntries.reduce((sum, e) => sum + e.minutes, 0);
             const isWeekend = i >= 5;
@@ -746,7 +780,9 @@ export function WeekEntries({
             const isLocked = lockedThrough !== null && day <= lockedThrough;
             const isSelected = selectedDay === day;
 
-            const leaveLabel = dayLeave ? LEAVE_LABELS[dayLeave.type] ?? "Ausência" : null;
+            const leaveLabel = dayLeave
+              ? dict.common.leaveTypes[dayLeave.type] ?? LEAVE_LABELS[dayLeave.type] ?? (isEn ? "Leave" : "Ausência")
+              : null;
             const leaveIcon = dayLeave ? LEAVE_ICONS[dayLeave.type] ?? "📋" : null;
 
             return (
@@ -769,15 +805,19 @@ export function WeekEntries({
                 )}
                 title={
                   dayLeave
-                    ? `${leaveIcon} ${leaveLabel} (${formatHours(effectiveDailyTarget)} de horas diárias dispensadas)`
+                    ? isEn
+                      ? `${leaveIcon} ${leaveLabel} (${formatHours(effectiveDailyTarget)} daily hours excused)`
+                      : `${leaveIcon} ${leaveLabel} (${formatHours(effectiveDailyTarget)} de horas diárias dispensadas)`
                     : isSelected
-                    ? "Clique para remover o filtro deste dia"
-                    : `Filtrar por ${WEEKDAY_LABELS[i]} ${day.slice(8, 10)}`
+                    ? isEn
+                      ? "Click to clear this day filter"
+                      : "Clique para remover o filtro deste dia"
+                    : `${isEn ? "Filter by" : "Filtrar por"} ${weekdayLabels[i]} ${day.slice(8, 10)}`
                 }
               >
                 <div className="flex items-center justify-between sm:justify-center gap-1">
                   <p className={cn("text-xs", isSelected ? "font-semibold text-primary" : "text-muted-foreground")}>
-                    {WEEKDAY_LABELS[i]} {day.slice(8, 10)}
+                    {weekdayLabels[i]} {day.slice(8, 10)}
                   </p>
                   {isSelected && (
                     <span className="inline-block size-1.5 rounded-full bg-primary" />
@@ -789,7 +829,7 @@ export function WeekEntries({
                       {leaveIcon} {leaveLabel}
                     </span>
                     <span className="text-[10px] text-muted-foreground">
-                      {dayMinutes ? `${formatHours(dayMinutes / 60)} extra` : "dispensado"}
+                      {dayMinutes ? `${formatHours(dayMinutes / 60)} extra` : isEn ? "excused" : "dispensado"}
                     </span>
                   </div>
                 ) : (
@@ -813,14 +853,24 @@ export function WeekEntries({
             <div className="flex items-center gap-2">
               <CalendarIcon className="size-4 shrink-0 text-primary" />
               <span>
-                Filtrando por <strong>{formatDate(selectedDay)}</strong>
+                {isEn ? "Filtering by" : "Filtrando por"} <strong>{formatDate(selectedDay, locale)}</strong>
                 {leavesMap.has(selectedDay) && (
                   <span className="ml-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                    · {LEAVE_ICONS[leavesMap.get(selectedDay)!.type]} {LEAVE_LABELS[leavesMap.get(selectedDay)!.type]} (jornada diária de {formatHours(effectiveDailyTarget)} dispensada)
+                    · {LEAVE_ICONS[leavesMap.get(selectedDay)!.type]}{" "}
+                    {dict.common.leaveTypes[leavesMap.get(selectedDay)!.type] ?? LEAVE_LABELS[leavesMap.get(selectedDay)!.type]}{" "}
+                    ({isEn ? `${formatHours(effectiveDailyTarget)} daily target excused` : `jornada diária de ${formatHours(effectiveDailyTarget)} dispensada`})
                   </span>
                 )}
                 <span className="ml-1.5 text-xs text-muted-foreground">
-                  ({dayFilteredEntries.length} {dayFilteredEntries.length === 1 ? "apontamento" : "apontamentos"} · {formatHours(dayFilteredMinutes / 60)})
+                  ({dayFilteredEntries.length}{" "}
+                  {isEn
+                    ? dayFilteredEntries.length === 1
+                      ? "entry"
+                      : "entries"
+                    : dayFilteredEntries.length === 1
+                      ? "apontamento"
+                      : "apontamentos"}{" "}
+                  · {formatHours(dayFilteredMinutes / 60)})
                 </span>
               </span>
             </div>
@@ -832,7 +882,7 @@ export function WeekEntries({
               className="h-7 text-xs hover:bg-primary/10"
             >
               <XIcon className="mr-1 size-3" />
-              Ver todos os dias da semana
+              {isEn ? "Show all days of the week" : "Ver todos os dias da semana"}
             </Button>
           </div>
         ) : null}
@@ -840,25 +890,34 @@ export function WeekEntries({
         {lockedThrough ? (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <LockIcon className="size-3" />
-            Período fechado até {formatDate(lockedThrough)} — lançamentos nessas datas estão bloqueados.
+            {isEn
+              ? `Period locked through ${formatDate(lockedThrough, locale)} — entries on these dates are blocked.`
+              : `Período fechado até ${formatDate(lockedThrough, locale)} — lançamentos nessas datas estão bloqueados.`}
           </p>
         ) : null}
 
         {entries.length > 0 ? (
           <div className="flex items-center justify-end text-xs text-muted-foreground tabular-nums">
-            {entries.length} {entries.length === 1 ? "apontamento" : "apontamentos"} na semana
+            {entries.length}{" "}
+            {isEn
+              ? entries.length === 1
+                ? "entry this week"
+                : "entries this week"
+              : entries.length === 1
+                ? "apontamento na semana"
+                : "apontamentos na semana"}
           </div>
         ) : null}
 
         {weekViewMode === "colaboradores" && isManagerUser ? (
           byEmployeeWeek.length === 0 ? (
-            <EmptyState>Nenhuma hora apontada nesta semana.</EmptyState>
+            <EmptyState>{te.noEntriesInWeek}</EmptyState>
           ) : (
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-xs">
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr className="border-b">
-                    <th className="py-2 px-3 text-left font-medium">Colaborador</th>
+                    <th className="py-2 px-3 text-left font-medium">{dict.common.employee}</th>
                     {days.map((d, i) => (
                       <th
                         key={d}
@@ -867,10 +926,10 @@ export function WeekEntries({
                           d === today && "text-primary font-semibold",
                         )}
                       >
-                        {WEEKDAY_LABELS[i]} {d.slice(8, 10)}
+                        {(isEn ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : WEEKDAY_LABELS)[i]} {d.slice(8, 10)}
                       </th>
                     ))}
-                    <th className="py-2 px-3 text-right font-medium">Faturável</th>
+                    <th className="py-2 px-3 text-right font-medium">{dict.common.billable}</th>
                     <th className="py-2 px-3 text-right font-semibold text-foreground">Total</th>
                   </tr>
                 </thead>
@@ -883,7 +942,7 @@ export function WeekEntries({
                         key={emp.id}
                         onClick={() => handleEmployeeChange(emp.id)}
                         className="hover:bg-muted/30 cursor-pointer transition-colors"
-                        title={`Filtrar semana por ${emp.name}`}
+                        title={`${isEn ? "Filter week by" : "Filtrar semana por"} ${emp.name}`}
                       >
                         <td className="py-2 px-3 font-medium text-foreground whitespace-nowrap">
                           <div className="flex items-center gap-2">
@@ -922,13 +981,13 @@ export function WeekEntries({
           )
         ) : weekViewMode === "empresas" ? (
           byCompanyWeek.length === 0 ? (
-            <EmptyState>Nenhuma hora apontada nesta semana.</EmptyState>
+            <EmptyState>{te.noEntriesInWeek}</EmptyState>
           ) : (
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-xs">
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr className="border-b">
-                    <th className="py-2 px-3 text-left font-medium">Empresa</th>
+                    <th className="py-2 px-3 text-left font-medium">{dict.common.client}</th>
                     {days.map((d, i) => (
                       <th
                         key={d}
@@ -937,10 +996,10 @@ export function WeekEntries({
                           d === today && "text-primary font-semibold",
                         )}
                       >
-                        {WEEKDAY_LABELS[i]} {d.slice(8, 10)}
+                        {(isEn ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : WEEKDAY_LABELS)[i]} {d.slice(8, 10)}
                       </th>
                     ))}
-                    <th className="py-2 px-3 text-right font-medium">Part. %</th>
+                    <th className="py-2 px-3 text-right font-medium">{isEn ? "Share %" : "Part. %"}</th>
                     <th className="py-2 px-3 text-right font-semibold text-foreground">Total</th>
                   </tr>
                 </thead>
@@ -953,7 +1012,7 @@ export function WeekEntries({
                         <td className="py-2 px-3 font-medium text-foreground whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <BriefcaseIcon className="size-3.5 text-primary shrink-0" />
-                            <span>{comp.name}</span>
+                            <span>{comp.name === "Interno" ? dict.common.internal : comp.name}</span>
                           </div>
                         </td>
                         {days.map((d) => {
@@ -1008,14 +1067,23 @@ export function WeekEntries({
                     ) : (
                       <ChevronDownIcon className="size-3.5 text-primary" />
                     )}
-                    <span className="text-sm font-semibold">{formatDate(day)}</span>
+                    <span className="text-sm font-semibold">{formatDate(day, locale)}</span>
                     <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal">
-                      {dayEntries.length} {dayEntries.length === 1 ? "apontamento" : "apontamentos"}
+                      {dayEntries.length}{" "}
+                      {isEn
+                        ? dayEntries.length === 1
+                          ? "entry"
+                          : "entries"
+                        : dayEntries.length === 1
+                          ? "apontamento"
+                          : "apontamentos"}
                     </Badge>
                   </div>
                   <div className="flex items-center gap-2 text-xs tabular-nums">
                     {isManagerUser ? (
-                      <span className="text-muted-foreground">{dayBillablePct}% faturável</span>
+                      <span className="text-muted-foreground">
+                        {dayBillablePct}% {dict.common.billable.toLowerCase()}
+                      </span>
                     ) : null}
                     <span className="font-bold text-foreground">{formatHours(dayMinutes / 60)}</span>
                   </div>
@@ -1039,9 +1107,11 @@ export function WeekEntries({
             );
           })}
           {selectedDay && dayFilteredEntries.length === 0 ? (
-            <EmptyState>Nenhum apontamento em {formatDate(selectedDay)}.</EmptyState>
+            <EmptyState>
+              {isEn ? `No entries on ${formatDate(selectedDay, locale)}.` : `Nenhum apontamento em ${formatDate(selectedDay, locale)}.`}
+            </EmptyState>
           ) : !selectedDay && entries.length === 0 ? (
-            <EmptyState>Nenhuma hora apontada nesta semana.</EmptyState>
+            <EmptyState>{te.noEntriesInWeek}</EmptyState>
           ) : null}
         </div>
         )}

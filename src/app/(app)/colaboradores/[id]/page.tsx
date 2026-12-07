@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/format";
 import type { Tables } from "@/lib/database.types";
@@ -17,7 +18,8 @@ export const metadata = { title: "Colaborador | Apontamento" };
 
 export default async function EmployeePage({ params }: PageProps<"/colaboradores/[id]">) {
   const { id } = await params;
-  const { tenant, profile } = await requireRole(["admin", "gestor"]);
+  const [{ tenant, profile }, { locale }] = await Promise.all([requireRole(["admin", "gestor"]), getServerI18n()]);
+  const isEn = locale === "en-US";
   const supabase = await createClient();
 
   const [
@@ -54,13 +56,13 @@ export default async function EmployeePage({ params }: PageProps<"/colaboradores
         className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeftIcon className="size-4" />
-        Colaboradores
+        {isEn ? "Employees" : "Colaboradores"}
       </Link>
 
-      <PageHeader title={employee.full_name} description={employee.job_title ?? "Sem cargo definido"}>
+      <PageHeader title={employee.full_name} description={employee.job_title ?? (isEn ? "No job title set" : "Sem cargo definido")}>
         <div className="flex flex-wrap items-center gap-2">
-          {employee.profile_id ? <Badge variant="secondary">com acesso ao sistema</Badge> : null}
-          {!employee.active ? <Badge variant="secondary">inativo</Badge> : null}
+          {employee.profile_id ? <Badge variant="secondary">{isEn ? "system access" : "com acesso ao sistema"}</Badge> : null}
+          {!employee.active ? <Badge variant="secondary">{isEn ? "inactive" : "inativo"}</Badge> : null}
           <DeleteEmployeeButton
             employeeId={employee.id}
             employeeName={employee.full_name}
@@ -73,7 +75,7 @@ export default async function EmployeePage({ params }: PageProps<"/colaboradores
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Dados</CardTitle>
+            <CardTitle>{isEn ? "Details" : "Dados"}</CardTitle>
           </CardHeader>
           <CardContent>
             <EmployeeDetailsForm employee={employee as Tables<"employees">} defaultMonthlyHours={Number(tenant.monthly_hours)} />
@@ -82,8 +84,10 @@ export default async function EmployeePage({ params }: PageProps<"/colaboradores
 
         <Card>
           <CardHeader>
-            <CardTitle>Áreas de atuação</CardTitle>
-            <CardDescription>Usadas para filtrar análises e sugerir atividades.</CardDescription>
+            <CardTitle>{isEn ? "Practice areas" : "Áreas de atuação"}</CardTitle>
+            <CardDescription>
+              {isEn ? "Used to filter analytics and suggest activities." : "Usadas para filtrar análises e sugerir atividades."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <EmployeeAreasForm
@@ -104,10 +108,11 @@ export default async function EmployeePage({ params }: PageProps<"/colaboradores
       {canSeeCosts ? (
         <Card>
           <CardHeader>
-            <CardTitle>Custo e vigência</CardTitle>
+            <CardTitle>{isEn ? "Cost & effective dates" : "Custo e vigência"}</CardTitle>
             <CardDescription>
-              Custo hora = (salário + encargos + benefícios) ÷ horas disponíveis. Cada alteração cria uma nova
-              vigência, preservando os cálculos dos períodos anteriores.
+              {isEn
+                ? "Hourly cost = (salary + payroll taxes + benefits) ÷ available hours. Each change creates a new effective period, preserving calculations for prior periods."
+                : "Custo hora = (salário + encargos + benefícios) ÷ horas disponíveis. Cada alteração cria uma nova vigência, preservando os cálculos dos períodos anteriores."}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-6">
@@ -126,22 +131,35 @@ export default async function EmployeePage({ params }: PageProps<"/colaboradores
       {isAdmin ? (
         <Card>
           <CardHeader>
-            <CardTitle>Acesso ao sistema</CardTitle>
+            <CardTitle>{isEn ? "System access" : "Acesso ao sistema"}</CardTitle>
             <CardDescription>
               {employee.profile_id
-                ? "Esta pessoa já tem login. Gerencie o perfil em Configurações → Usuários e acessos."
-                : "Convide a pessoa para apontar as próprias horas."}
+                ? isEn
+                  ? "This person already has a login. Manage their role in Settings → Users & access."
+                  : "Esta pessoa já tem login. Gerencie o perfil em Configurações → Usuários e acessos."
+                : isEn
+                  ? "Invite this person to log their own hours."
+                  : "Convide a pessoa para apontar as próprias horas."}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {employee.profile_id ? (
               <Link href="/configuracoes/usuarios" className="text-sm font-medium underline">
-                Ir para usuários e acessos
+                {isEn ? "Go to users & access" : "Ir para usuários e acessos"}
               </Link>
             ) : invitation ? (
               <p className="text-sm text-muted-foreground">
-                Convite pendente para <span className="font-medium text-foreground">{invitation.email}</span>. A pessoa
-                entra na empresa ao se cadastrar com esse e-mail.
+                {isEn ? (
+                  <>
+                    Pending invitation for <span className="font-medium text-foreground">{invitation.email}</span>. They
+                    join the company when signing up with that email.
+                  </>
+                ) : (
+                  <>
+                    Convite pendente para <span className="font-medium text-foreground">{invitation.email}</span>. A pessoa
+                    entra na empresa ao se cadastrar com esse e-mail.
+                  </>
+                )}
               </p>
             ) : (
               <GrantAccessForm employee={employee as Tables<"employees">} />
@@ -154,24 +172,36 @@ export default async function EmployeePage({ params }: PageProps<"/colaboradores
         <CardHeader>
           <CardTitle className="text-base text-destructive flex items-center gap-2">
             <Trash2Icon className="size-4" />
-            Zona de Perigo
+            {isEn ? "Danger Zone" : "Zona de Perigo"}
           </CardTitle>
           <CardDescription>
-            Exclusão definitiva do cadastro deste colaborador.
+            {isEn ? "Permanent deletion of this employee's record." : "Exclusão definitiva do cadastro deste colaborador."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">Excluir este colaborador</p>
+            <p className="text-sm font-medium text-foreground">
+              {isEn ? "Delete this employee" : "Excluir este colaborador"}
+            </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Esta ação removerá definitivamente o colaborador <strong>{employee.full_name}</strong>, seu histórico de custos e permissões associadas.
+              {isEn ? (
+                <>
+                  This will permanently remove <strong>{employee.full_name}</strong>, their cost history, and associated
+                  permissions.
+                </>
+              ) : (
+                <>
+                  Esta ação removerá definitivamente o colaborador <strong>{employee.full_name}</strong>, seu histórico
+                  de custos e permissões associadas.
+                </>
+              )}
             </p>
           </div>
           <DeleteEmployeeButton
             employeeId={employee.id}
             employeeName={employee.full_name}
             variant="destructive"
-            label="Excluir Colaborador"
+            label={isEn ? "Delete Employee" : "Excluir Colaborador"}
             iconOnly={false}
           />
         </CardContent>

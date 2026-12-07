@@ -1,52 +1,57 @@
 "use client";
 
-import { useActionState } from "react";
+import Link from "next/link";
+import { useActionState, useMemo, useState } from "react";
+import { ChevronRightIcon } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
+import { Badge } from "@/components/ui/badge";
+import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
 import { initialActionState } from "@/lib/actions";
+import { formatCurrency, formatHours } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { Tables } from "@/lib/database.types";
 import { createEmployeeAction, toggleEmployeeActiveAction } from "./actions";
 
 export function NewEmployeeForm({ defaultMonthlyHours }: { defaultMonthlyHours: number }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(createEmployeeAction, initialActionState);
 
   return (
     <form action={formAction} className="grid gap-4">
       <FormAlert state={state} />
       <div className="grid gap-4 sm:grid-cols-4 sm:items-start">
-        <Field label="Nome" htmlFor="fullName" errors={state.fieldErrors?.fullName}>
+        <Field label={isEn ? "Name" : "Nome"} htmlFor="fullName" errors={state.fieldErrors?.fullName}>
           <Input id="fullName" name="fullName" required />
         </Field>
-        <Field label="E-mail" htmlFor="email" errors={state.fieldErrors?.email}>
+        <Field label={isEn ? "Email" : "E-mail"} htmlFor="email" errors={state.fieldErrors?.email}>
           <Input id="email" name="email" type="email" />
         </Field>
-        <Field label="Cargo" htmlFor="jobTitle" errors={state.fieldErrors?.jobTitle}>
-          <Input id="jobTitle" name="jobTitle" placeholder="Analista contábil" />
+        <Field label={isEn ? "Job title" : "Cargo"} htmlFor="jobTitle" errors={state.fieldErrors?.jobTitle}>
+          <Input id="jobTitle" name="jobTitle" placeholder={isEn ? "Accounting analyst" : "Analista contábil"} />
         </Field>
         <Field
-          label="Horas/mês"
+          label={isEn ? "Hours/month" : "Horas/mês"}
           htmlFor="monthlyHours"
-          hint={`Padrão: ${defaultMonthlyHours.toLocaleString("pt-BR")}h/mês (≈ ${(defaultMonthlyHours / 21).toFixed(1).replace(".", ",")}h/dia)`}
+          hint={
+            isEn
+              ? `Default: ${defaultMonthlyHours.toLocaleString(locale)}h/mo (≈ ${(defaultMonthlyHours / 21).toFixed(1)}h/day)`
+              : `Padrão: ${defaultMonthlyHours.toLocaleString(locale)}h/mês (≈ ${(defaultMonthlyHours / 21).toFixed(1).replace(".", ",")}h/dia)`
+          }
           errors={state.fieldErrors?.monthlyHours}
         >
           <Input id="monthlyHours" name="monthlyHours" inputMode="decimal" placeholder={String(defaultMonthlyHours)} />
         </Field>
       </div>
       <div>
-        <SubmitButton>Cadastrar colaborador</SubmitButton>
+        <SubmitButton>{isEn ? "Add employee" : "Cadastrar colaborador"}</SubmitButton>
       </div>
     </form>
   );
 }
-
-import { useState, useMemo } from "react";
-import Link from "next/link";
-import { ChevronRightIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCurrency, formatHours } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import type { Tables } from "@/lib/database.types";
 
 export function EmployeeStatusToggle({
   employeeId,
@@ -57,6 +62,8 @@ export function EmployeeStatusToggle({
   active: boolean;
   employeeName?: string;
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(toggleEmployeeActiveAction, initialActionState);
 
   return (
@@ -68,18 +75,18 @@ export function EmployeeStatusToggle({
           size="sm"
           variant="outline"
           className="h-7 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
-          title={`Desativar ${employeeName ?? "colaborador"}`}
+          title={isEn ? `Deactivate ${employeeName ?? "employee"}` : `Desativar ${employeeName ?? "colaborador"}`}
         >
-          Desativar
+          {isEn ? "Deactivate" : "Desativar"}
         </SubmitButton>
       ) : (
         <SubmitButton
           size="sm"
           variant="outline"
           className="h-7 px-2.5 text-xs text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-700 border-emerald-500/30 dark:text-emerald-400"
-          title={`Reativar ${employeeName ?? "colaborador"}`}
+          title={isEn ? `Reactivate ${employeeName ?? "employee"}` : `Reativar ${employeeName ?? "colaborador"}`}
         >
-          Ativar
+          {isEn ? "Activate" : "Ativar"}
         </SubmitButton>
       )}
       {state.error ? <span className="text-[11px] text-destructive">{state.error}</span> : null}
@@ -100,6 +107,8 @@ export function EmployeesTable({
   canSeeCosts: boolean;
   tenantMonthlyHours: number | string;
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [filter, setFilter] = useState<"active" | "inactive">("active");
 
   const activeEmployees = useMemo(
@@ -120,11 +129,15 @@ export function EmployeesTable({
     <>
       <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <CardTitle>Equipe</CardTitle>
+          <CardTitle>{isEn ? "Team" : "Equipe"}</CardTitle>
           <CardDescription>
             {canSeeCosts
-              ? "Custo hora vigente hoje."
-              : "Você não tem permissão para ver custos individuais — fale com o administrador."}
+              ? isEn
+                ? "Current hourly cost as of today."
+                : "Custo hora vigente hoje."
+              : isEn
+                ? "You do not have permission to view individual costs — contact your administrator."
+                : "Você não tem permissão para ver custos individuais — fale com o administrador."}
           </CardDescription>
         </div>
 
@@ -140,7 +153,7 @@ export function EmployeesTable({
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <span>Ativos</span>
+            <span>{isEn ? "Active" : "Ativos"}</span>
             <span
               className={cn(
                 "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none",
@@ -163,7 +176,7 @@ export function EmployeesTable({
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <span>Inativos</span>
+            <span>{isEn ? "Inactive" : "Inativos"}</span>
             <span
               className={cn(
                 "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none",
@@ -182,18 +195,22 @@ export function EmployeesTable({
         {filteredEmployees.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border/70 p-8 text-center text-sm text-muted-foreground">
             {filter === "active"
-              ? "Nenhum colaborador ativo no momento."
-              : "Nenhum colaborador inativo no momento."}
+              ? isEn
+                ? "No active employees at the moment."
+                : "Nenhum colaborador ativo no momento."
+              : isEn
+                ? "No inactive employees at the moment."
+                : "Nenhum colaborador inativo no momento."}
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nome</TableHead>
-                <TableHead>Cargo</TableHead>
-                <TableHead>Horas/mês</TableHead>
-                {canSeeCosts ? <TableHead>Custo hora</TableHead> : null}
-                <TableHead>Acesso</TableHead>
+                <TableHead>{isEn ? "Name" : "Nome"}</TableHead>
+                <TableHead>{isEn ? "Job title" : "Cargo"}</TableHead>
+                <TableHead>{isEn ? "Hours/month" : "Horas/mês"}</TableHead>
+                {canSeeCosts ? <TableHead>{isEn ? "Hourly cost" : "Custo hora"}</TableHead> : null}
+                <TableHead>{isEn ? "Access" : "Acesso"}</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
@@ -219,32 +236,34 @@ export function EmployeesTable({
                     <TableCell>
                       {formatHours(Number(displayHours))}
                       {isDefault ? (
-                        <span className="ml-1 text-xs text-muted-foreground">(padrão)</span>
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          ({isEn ? "default" : "padrão"})
+                        </span>
                       ) : null}
                     </TableCell>
                     {canSeeCosts ? (
                       <TableCell>
                         {current ? (
-                          formatCurrency(Number(current.hourly_cost))
+                          formatCurrency(Number(current.hourly_cost), locale)
                         ) : (
-                          <span className="text-muted-foreground">sem custo</span>
+                          <span className="text-muted-foreground">{isEn ? "no cost" : "sem custo"}</span>
                         )}
                       </TableCell>
                     ) : null}
                     <TableCell>
                       {employee.profile_id ? (
-                        <Badge variant="secondary">com login</Badge>
+                        <Badge variant="secondary">{isEn ? "has login" : "com login"}</Badge>
                       ) : (
-                        <span className="text-xs text-muted-foreground">sem acesso</span>
+                        <span className="text-xs text-muted-foreground">{isEn ? "no access" : "sem acesso"}</span>
                       )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         {!employee.active ? (
-                          <Badge variant="secondary">inativo</Badge>
+                          <Badge variant="secondary">{isEn ? "inactive" : "inativo"}</Badge>
                         ) : (
                           <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
-                            ativo
+                            {isEn ? "active" : "ativo"}
                           </Badge>
                         )}
                         <EmployeeStatusToggle
@@ -255,7 +274,10 @@ export function EmployeesTable({
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Link href={`/colaboradores/${employee.id}`} aria-label={`Abrir ${employee.full_name}`}>
+                      <Link
+                        href={`/colaboradores/${employee.id}`}
+                        aria-label={isEn ? `Open ${employee.full_name}` : `Abrir ${employee.full_name}`}
+                      >
                         <ChevronRightIcon className="size-4 text-muted-foreground" />
                       </Link>
                     </TableCell>

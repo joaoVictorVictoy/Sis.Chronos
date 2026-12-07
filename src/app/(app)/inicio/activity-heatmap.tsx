@@ -3,23 +3,17 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { enUS, ptBR } from "date-fns/locale";
 import {
-  ActivityIcon,
   CalendarDaysIcon,
-  CheckCircle2Icon,
   ClockIcon,
   ExternalLinkIcon,
-  FlameIcon,
   PalmtreeIcon,
-  SparklesIcon,
-  TrendingUpIcon,
-  UsersIcon,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
 import { formatHours, formatPercent } from "@/lib/format";
 import { addDays } from "@/lib/time";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   buildDayHeatmapMap,
   buildHeatmapWeeks,
@@ -40,15 +34,14 @@ interface ActivityHeatmapProps {
 type PeriodPreset = "7d" | "30d" | "90d" | "all";
 type TabView = "overview" | "clients";
 
-const WEEKDAY_NAMES = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-
 export function ActivityHeatmap({
   entries,
   leaves,
   today,
-  monthlyHours,
   showBillable = true,
 }: ActivityHeatmapProps) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [preset, setPreset] = useState<PeriodPreset>("90d");
   const [tabView, setTabView] = useState<TabView>("overview");
   const [hoveredDay, setHoveredDay] = useState<{
@@ -71,11 +64,11 @@ export function ActivityHeatmap({
   }, [preset, today]);
 
   // Mapa de dias e semanas
-  const { dayMap, weeks, kpis } = useMemo(() => {
+  const { weeks, kpis } = useMemo(() => {
     const map = buildDayHeatmapMap(entries, leaves, fromDate, today);
     const w = buildHeatmapWeeks(map, fromDate, today);
     const k = calculateHeatmapKpis(map, entries, fromDate, today);
-    return { dayMap: map, weeks: w, kpis: k };
+    return { weeks: w, kpis: k };
   }, [entries, leaves, fromDate, today]);
 
   // Ranking geral de clientes no período selecionado (para aba Clientes)
@@ -83,7 +76,7 @@ export function ActivityHeatmap({
     const map = new Map<string, { hours: number; billableHours: number }>();
     for (const e of entries) {
       if (e.entry_date < fromDate || e.entry_date > today) continue;
-      const client = e.client_name?.trim() || "Interno / Sem cliente";
+      const client = e.client_name?.trim() || (isEn ? "Internal / No client" : "Interno / Sem cliente");
       const curr = map.get(client) || { hours: 0, billableHours: 0 };
       curr.hours += Number(e.hours);
       if (e.billable) curr.billableHours += Number(e.hours);
@@ -97,12 +90,14 @@ export function ActivityHeatmap({
         share: kpis.totalHours > 0 ? (stats.hours / kpis.totalHours) * 100 : 0,
       }))
       .sort((a, b) => b.hours - a.hours);
-  }, [entries, fromDate, today, kpis.totalHours]);
+  }, [entries, fromDate, today, kpis.totalHours, isEn]);
 
   const formatDateTitle = (iso: string) => {
     try {
       const d = parseISO(iso);
-      return format(d, "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR });
+      return isEn
+        ? format(d, "EEEE, MMMM dd, yyyy", { locale: enUS })
+        : format(d, "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR });
     } catch {
       return iso;
     }
@@ -123,7 +118,7 @@ export function ActivityHeatmap({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Visão Geral
+              {isEn ? "Overview" : "Visão Geral"}
             </button>
             <button
               type="button"
@@ -134,7 +129,7 @@ export function ActivityHeatmap({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Por Cliente ({clientRanking.length})
+              {isEn ? `By Client (${clientRanking.length})` : `Por Cliente (${clientRanking.length})`}
             </button>
           </div>
         </div>
@@ -150,7 +145,7 @@ export function ActivityHeatmap({
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Todos
+            {isEn ? "All" : "Todos"}
           </button>
           <button
             type="button"
@@ -194,53 +189,70 @@ export function ActivityHeatmap({
           className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${showBillable ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
         >
           <div className="rounded-xl border border-border/50 bg-muted/30 p-3">
-            <span className="text-xs text-muted-foreground font-medium block">Dias Apontados</span>
+            <span className="text-xs text-muted-foreground font-medium block">
+              {isEn ? "Logged Days" : "Dias Apontados"}
+            </span>
             <span className="text-2xl font-bold tracking-tight text-foreground block mt-1">
               {kpis.activeDays}
             </span>
             <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              de {kpis.businessDaysCount} dias úteis
+              {isEn ? `of ${kpis.businessDaysCount} business days` : `de ${kpis.businessDaysCount} dias úteis`}
             </span>
           </div>
 
           <div className="rounded-xl border border-border/50 bg-muted/30 p-3">
-            <span className="text-xs text-muted-foreground font-medium block">Total de Horas</span>
+            <span className="text-xs text-muted-foreground font-medium block">
+              {isEn ? "Total Hours" : "Total de Horas"}
+            </span>
             <span className="text-2xl font-bold tracking-tight text-foreground block mt-1">
               {formatHours(kpis.totalHours)}
             </span>
             <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              no período selecionado
+              {isEn ? "in selected period" : "no período selecionado"}
             </span>
           </div>
 
           <div className="rounded-xl border border-border/50 bg-muted/30 p-3">
-            <span className="text-xs text-muted-foreground font-medium block">Média por Dia Ativo</span>
+            <span className="text-xs text-muted-foreground font-medium block">
+              {isEn ? "Avg per Active Day" : "Média por Dia Ativo"}
+            </span>
             <span className="text-2xl font-bold tracking-tight text-foreground block mt-1">
               {formatHours(kpis.averageDailyHours)}
             </span>
             <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              nas datas com horas
+              {isEn ? "on days with entries" : "nas datas com horas"}
             </span>
           </div>
 
           <div className="rounded-xl border border-border/50 bg-muted/30 p-3 col-span-2 sm:col-span-1">
-            <span className="text-xs text-muted-foreground font-medium block truncate">Principal Cliente</span>
-            <span className="text-lg font-bold tracking-tight text-foreground block mt-1 truncate" title={kpis.topClient?.name || "Nenhum"}>
-              {kpis.topClient ? kpis.topClient.name : "Nenhum"}
+            <span className="text-xs text-muted-foreground font-medium block truncate">
+              {isEn ? "Top Client" : "Principal Cliente"}
+            </span>
+            <span
+              className="text-lg font-bold tracking-tight text-foreground block mt-1 truncate"
+              title={kpis.topClient?.name || (isEn ? "None" : "Nenhum")}
+            >
+              {kpis.topClient ? kpis.topClient.name : isEn ? "None" : "Nenhum"}
             </span>
             <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              {kpis.topClient ? `${formatHours(kpis.topClient.hours)} apontadas` : "—"}
+              {kpis.topClient
+                ? isEn
+                  ? `${formatHours(kpis.topClient.hours)} logged`
+                  : `${formatHours(kpis.topClient.hours)} apontadas`
+                : "—"}
             </span>
           </div>
 
           {showBillable ? (
             <div className="rounded-xl border border-border/50 bg-muted/30 p-3 col-span-2 sm:col-span-2 lg:col-span-1">
-              <span className="text-xs text-muted-foreground font-medium block">Horas Faturáveis</span>
+              <span className="text-xs text-muted-foreground font-medium block">
+                {isEn ? "Billable Hours" : "Horas Faturáveis"}
+              </span>
               <span className="text-2xl font-bold tracking-tight text-foreground block mt-1">
-                {formatPercent(kpis.billablePercent / 100)}
+                {formatPercent(kpis.billablePercent / 100, locale)}
               </span>
               <span className="text-[11px] text-muted-foreground mt-0.5 block">
-                {formatHours(kpis.billableHours)} faturáveis
+                {isEn ? `${formatHours(kpis.billableHours)} billable` : `${formatHours(kpis.billableHours)} faturáveis`}
               </span>
             </div>
           ) : null}
@@ -252,10 +264,12 @@ export function ActivityHeatmap({
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="font-medium text-foreground flex items-center gap-1.5">
                 <CalendarDaysIcon className="size-3.5 text-blue-500" />
-                Matriz de Apontamentos diários
+                {isEn ? "Daily Time Entry Matrix" : "Matriz de Apontamentos diários"}
               </span>
               <span className="text-[11px]">
-                Passe o mouse nos quadradinhos para ver as horas e clientes do dia
+                {isEn
+                  ? "Hover over squares to see daily hours and clients"
+                  : "Passe o mouse nos quadradinhos para ver as horas e clientes do dia"}
               </span>
             </div>
 
@@ -264,13 +278,13 @@ export function ActivityHeatmap({
               <div className="inline-flex gap-1.5 min-w-full justify-start sm:justify-center">
                 {/* Legenda dos dias da semana à esquerda (Seg, Qua, Sex) */}
                 <div className="grid grid-rows-7 gap-1 text-[10px] text-muted-foreground pr-1 select-none font-medium text-right leading-none">
-                  <span className="h-3.5 flex items-center justify-end">Seg</span>
+                  <span className="h-3.5 flex items-center justify-end">{isEn ? "Mon" : "Seg"}</span>
                   <span className="h-3.5 flex items-center justify-end"></span>
-                  <span className="h-3.5 flex items-center justify-end">Qua</span>
+                  <span className="h-3.5 flex items-center justify-end">{isEn ? "Wed" : "Qua"}</span>
                   <span className="h-3.5 flex items-center justify-end"></span>
-                  <span className="h-3.5 flex items-center justify-end">Sex</span>
+                  <span className="h-3.5 flex items-center justify-end">{isEn ? "Fri" : "Sex"}</span>
                   <span className="h-3.5 flex items-center justify-end"></span>
-                  <span className="h-3.5 flex items-center justify-end">Dom</span>
+                  <span className="h-3.5 flex items-center justify-end">{isEn ? "Sun" : "Dom"}</span>
                 </div>
 
                 {/* Colunas de Semanas */}
@@ -322,24 +336,44 @@ export function ActivityHeatmap({
             {/* Rodapé com legenda e métrica inspiracional do print */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 text-xs text-muted-foreground border-t border-border/40">
               <p>
-                Você apontou horas em{" "}
-                <strong className="text-foreground">{kpis.activeDays}</strong> dos últimos{" "}
-                <strong className="text-foreground">{kpis.businessDaysCount} dias úteis</strong>.
+                {isEn ? (
+                  <>
+                    You logged hours on <strong className="text-foreground">{kpis.activeDays}</strong> of the last{" "}
+                    <strong className="text-foreground">{kpis.businessDaysCount} business days</strong>.
+                  </>
+                ) : (
+                  <>
+                    Você apontou horas em <strong className="text-foreground">{kpis.activeDays}</strong> dos últimos{" "}
+                    <strong className="text-foreground">{kpis.businessDaysCount} dias úteis</strong>.
+                  </>
+                )}
               </p>
 
               {/* Legenda de cores */}
               <div className="flex items-center gap-1.5 text-[11px]">
-                <span>Menos</span>
+                <span>{isEn ? "Less" : "Menos"}</span>
                 <div className="size-3 rounded-[2px] bg-muted/40 border border-border/20" title="0h" />
-                <div className="size-3 rounded-[2px] bg-sky-200 dark:bg-sky-950/90 border border-sky-400/30" title="Até 2h" />
-                <div className="size-3 rounded-[2px] bg-sky-400 dark:bg-sky-700/90 border border-sky-500/40" title="Até 5h" />
-                <div className="size-3 rounded-[2px] bg-blue-500 dark:bg-blue-600 border border-blue-400/50" title="Até 8h" />
-                <div className="size-3 rounded-[2px] bg-blue-600 dark:bg-blue-400 border border-blue-300/60" title="Mais de 8h" />
-                <span>Mais</span>
+                <div
+                  className="size-3 rounded-[2px] bg-sky-200 dark:bg-sky-950/90 border border-sky-400/30"
+                  title={isEn ? "Up to 2h" : "Até 2h"}
+                />
+                <div
+                  className="size-3 rounded-[2px] bg-sky-400 dark:bg-sky-700/90 border border-sky-500/40"
+                  title={isEn ? "Up to 5h" : "Até 5h"}
+                />
+                <div
+                  className="size-3 rounded-[2px] bg-blue-500 dark:bg-blue-600 border border-blue-400/50"
+                  title={isEn ? "Up to 8h" : "Até 8h"}
+                />
+                <div
+                  className="size-3 rounded-[2px] bg-blue-600 dark:bg-blue-400 border border-blue-300/60"
+                  title={isEn ? "Over 8h" : "Mais de 8h"}
+                />
+                <span>{isEn ? "More" : "Mais"}</span>
                 <span className="mx-1">·</span>
                 <div className="flex items-center gap-1">
                   <div className="size-3 rounded-[2px] bg-amber-500/35 border border-amber-500/50" />
-                  <span>Férias</span>
+                  <span>{isEn ? "Vacation" : "Férias"}</span>
                 </div>
               </div>
             </div>
@@ -348,11 +382,15 @@ export function ActivityHeatmap({
           /* Aba Clientes: detalhamento do período */
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">
-              Total de horas dedicadas a cada cliente no período selecionado ({preset}):
+              {isEn
+                ? `Total hours dedicated to each client in the selected period (${preset === "all" ? "All" : preset}):`
+                : `Total de horas dedicadas a cada cliente no período selecionado (${preset === "all" ? "Todos" : preset}):`}
             </p>
             {clientRanking.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4 text-center">
-                Nenhum apontamento com cliente registrado no período selecionado.
+                {isEn
+                  ? "No client time entries recorded in the selected period."
+                  : "Nenhum apontamento com cliente registrado no período selecionado."}
               </p>
             ) : (
               <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
@@ -361,7 +399,7 @@ export function ActivityHeatmap({
                     <div className="flex items-center justify-between font-medium">
                       <span className="text-foreground font-semibold">{c.name}</span>
                       <span className="tabular-nums font-bold text-foreground">
-                        {formatHours(c.hours)} ({formatPercent(c.share / 100)})
+                        {formatHours(c.hours)} ({formatPercent(c.share / 100, locale)})
                       </span>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
@@ -372,8 +410,12 @@ export function ActivityHeatmap({
                     </div>
                     {showBillable ? (
                       <div className="flex justify-between text-[11px] text-muted-foreground pt-0.5">
-                        <span>{formatHours(c.billableHours)} faturáveis</span>
-                        <span>{formatHours(c.hours - c.billableHours)} não-faturáveis</span>
+                        <span>{isEn ? `${formatHours(c.billableHours)} billable` : `${formatHours(c.billableHours)} faturáveis`}</span>
+                        <span>
+                          {isEn
+                            ? `${formatHours(c.hours - c.billableHours)} non-billable`
+                            : `${formatHours(c.hours - c.billableHours)} não-faturáveis`}
+                        </span>
                       </div>
                     ) : null}
                   </div>
@@ -405,14 +447,18 @@ export function ActivityHeatmap({
               <span className="text-xs font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1">
                 <ClockIcon className="size-3.5 inline" />
                 {hoveredDay.data.totalHours > 0
-                  ? `${formatHours(hoveredDay.data.totalHours)} apontadas`
-                  : "0 horas apontadas"}
+                  ? isEn
+                    ? `${formatHours(hoveredDay.data.totalHours)} logged`
+                    : `${formatHours(hoveredDay.data.totalHours)} apontadas`
+                  : isEn
+                    ? "0 hours logged"
+                    : "0 horas apontadas"}
               </span>
 
               {hoveredDay.data.isLeave && (
                 <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1">
                   <PalmtreeIcon className="size-3" />
-                  Férias / Recesso
+                  {isEn ? "Vacation / Time off" : "Férias / Recesso"}
                 </span>
               )}
             </div>
@@ -423,7 +469,7 @@ export function ActivityHeatmap({
             {hoveredDay.data.byClient.length > 0 ? (
               <>
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                  Clientes neste dia:
+                  {isEn ? "Clients on this day:" : "Clientes neste dia:"}
                 </span>
                 <div className="space-y-1.5">
                   {hoveredDay.data.byClient.map((client) => (
@@ -449,16 +495,22 @@ export function ActivityHeatmap({
             ) : (
               <p className="text-xs text-muted-foreground py-1">
                 {hoveredDay.data.isLeave
-                  ? "Dia marcado como recesso/férias."
+                  ? isEn
+                    ? "Day marked as vacation/time off."
+                    : "Dia marcado como recesso/férias."
                   : hoveredDay.data.isBusinessDay
-                  ? "Nenhum apontamento registrado neste dia útil."
-                  : "Fim de semana (sem apontamentos)."}
+                    ? isEn
+                      ? "No time entries logged on this business day."
+                      : "Nenhum apontamento registrado neste dia útil."
+                    : isEn
+                      ? "Weekend (no time entries)."
+                      : "Fim de semana (sem apontamentos)."}
               </p>
             )}
           </div>
 
           <div className="border-t pt-1.5 text-[10px] text-muted-foreground flex items-center justify-between">
-            <span>Clique para abrir apontamentos</span>
+            <span>{isEn ? "Click to open time entries" : "Clique para abrir apontamentos"}</span>
             <ExternalLinkIcon className="size-2.5" />
           </div>
         </div>

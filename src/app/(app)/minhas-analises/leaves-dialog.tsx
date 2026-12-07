@@ -2,18 +2,17 @@
 
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { enUS, ptBR } from "date-fns/locale";
 import {
-  CalendarOffIcon,
   CheckIcon,
   Loader2Icon,
   PalmtreeIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/components/i18n-provider";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,29 +56,11 @@ interface LeavesDialogProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-const TYPE_OPTIONS: { value: LeaveType; label: string; icon: string }[] = [
-  { value: "ferias", label: "Férias", icon: "🏖️" },
-  { value: "recesso", label: "Recesso", icon: "🎉" },
-  { value: "falta", label: "Falta / Ausência", icon: "❌" },
-  { value: "atestado", label: "Atestado médico", icon: "🏥" },
-  { value: "folga", label: "Folga", icon: "☕" },
-  { value: "outro", label: "Outro", icon: "📋" },
-];
-
-const TYPE_LABELS: Record<string, string> = {
-  ferias: "Férias",
-  recesso: "Recesso",
-  falta: "Falta",
-  atestado: "Atestado médico",
-  folga: "Folga",
-  outro: "Outro",
-};
-
 export function LeavesDialog({
   currentLeaves,
   targetEmployeeId,
   targetEmployeeName,
-  triggerText = "Informar férias / recesso",
+  triggerText,
   triggerVariant = "outline",
   triggerClassName,
   initialStartDate,
@@ -87,6 +68,37 @@ export function LeavesDialog({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
 }: LeavesDialogProps) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
+  const resolvedTriggerText = triggerText ?? (isEn ? "Log vacation / time off" : "Informar férias / recesso");
+
+  const typeOptions: { value: LeaveType; label: string; icon: string }[] = [
+    { value: "ferias", label: isEn ? "Vacation" : "Férias", icon: "🏖️" },
+    { value: "recesso", label: isEn ? "Recess" : "Recesso", icon: "🎉" },
+    { value: "falta", label: isEn ? "Absence" : "Falta / Ausência", icon: "❌" },
+    { value: "atestado", label: isEn ? "Medical leave" : "Atestado médico", icon: "🏥" },
+    { value: "folga", label: isEn ? "Day off" : "Folga", icon: "☕" },
+    { value: "outro", label: isEn ? "Other" : "Outro", icon: "📋" },
+  ];
+
+  const typeLabels: Record<string, string> = isEn
+    ? {
+        ferias: "Vacation",
+        recesso: "Recess",
+        falta: "Absence",
+        atestado: "Medical leave",
+        folga: "Day off",
+        outro: "Other",
+      }
+    : {
+        ferias: "Férias",
+        recesso: "Recesso",
+        falta: "Falta",
+        atestado: "Atestado médico",
+        folga: "Folga",
+        outro: "Outro",
+      };
+
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
@@ -132,11 +144,15 @@ export function LeavesDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!startDate || !endDate) {
-      toast.error("Preencha as datas de início e fim.");
+      toast.error(isEn ? "Please fill in both start and end dates." : "Preencha as datas de início e fim.");
       return;
     }
     if (startDate > endDate) {
-      toast.error("A data de início deve ser anterior ou igual à data de término.");
+      toast.error(
+        isEn
+          ? "Start date must be on or before the end date."
+          : "A data de início deve ser anterior ou igual à data de término.",
+      );
       return;
     }
 
@@ -155,7 +171,7 @@ export function LeavesDialog({
         if (res.error) {
           toast.error(res.error);
         } else {
-          toast.success("Período atualizado com sucesso!");
+          toast.success(isEn ? "Period updated successfully!" : "Período atualizado com sucesso!");
           resetForm();
         }
       } else {
@@ -172,7 +188,9 @@ export function LeavesDialog({
           toast.error(res.error);
         } else {
           toast.success(
-            `${TYPE_LABELS[type] ?? "Período"} registrado com sucesso!`,
+            isEn
+              ? `${typeLabels[type] ?? "Period"} saved successfully!`
+              : `${typeLabels[type] ?? "Período"} registrado com sucesso!`,
           );
           resetForm();
           setOpen(false);
@@ -180,7 +198,7 @@ export function LeavesDialog({
       }
     } catch (err) {
       console.error(err);
-      toast.error("Ocorreu um erro ao salvar.");
+      toast.error(isEn ? "An error occurred while saving." : "Ocorreu um erro ao salvar.");
     } finally {
       setIsSubmitting(false);
     }
@@ -193,14 +211,14 @@ export function LeavesDialog({
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success("Período excluído com sucesso.");
+        toast.success(isEn ? "Period deleted successfully." : "Período excluído com sucesso.");
         if (editingId === id) {
           resetForm();
         }
       }
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao remover registro.");
+      toast.error(isEn ? "Error removing record." : "Erro ao remover registro.");
     } finally {
       setDeletingId(null);
     }
@@ -210,12 +228,14 @@ export function LeavesDialog({
     try {
       const s = parseISO(start);
       const e = parseISO(end);
+      const pattern = isEn ? "MM/dd/yyyy" : "dd/MM/yyyy";
+      const dateLocale = isEn ? enUS : ptBR;
       if (start === end) {
-        return format(s, "dd/MM/yyyy", { locale: ptBR });
+        return format(s, pattern, { locale: dateLocale });
       }
-      return `${format(s, "dd/MM/yyyy", { locale: ptBR })} até ${format(e, "dd/MM/yyyy", { locale: ptBR })}`;
+      return `${format(s, pattern, { locale: dateLocale })} ${isEn ? "to" : "até"} ${format(e, pattern, { locale: dateLocale })}`;
     } catch {
-      return `${start} até ${end}`;
+      return `${start} ${isEn ? "to" : "até"} ${end}`;
     }
   };
 
@@ -230,7 +250,7 @@ export function LeavesDialog({
             className={triggerClassName}
           >
             <PalmtreeIcon className="size-4 mr-1.5" />
-            {triggerText}
+            {resolvedTriggerText}
           </Button>
         }
       />
@@ -238,21 +258,31 @@ export function LeavesDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PalmtreeIcon className="size-5 text-orange-500" />
-            {editingId ? "Editar Férias / Recesso" : "Férias e Recesso"}
+            {editingId
+              ? isEn
+                ? "Edit Vacation / Time Off"
+                : "Editar Férias / Recesso"
+              : isEn
+                ? "Vacation & Time Off"
+                : "Férias e Recesso"}
           </DialogTitle>
           <DialogDescription>
             {targetEmployeeName
-              ? `Gerenciando ausências para ${targetEmployeeName}.`
-              : "Informe períodos de férias, recessos ou folgas para não constarem como faltas."}
+              ? isEn
+                ? `Managing absences for ${targetEmployeeName}.`
+                : `Gerenciando ausências para ${targetEmployeeName}.`
+              : isEn
+                ? "Log vacation, recess, or days off so they are not counted as missing days."
+                : "Informe períodos de férias, recessos ou folgas para não constarem como faltas."}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           {/* Seletor de Tipo em Botões/Pills (corrige o fundo branco nativo do Windows) */}
           <div className="space-y-1.5">
-            <Label>Tipo de Ausência</Label>
+            <Label>{isEn ? "Absence Type" : "Tipo de Ausência"}</Label>
             <div className="grid grid-cols-4 gap-1.5">
-              {TYPE_OPTIONS.map((item) => (
+              {typeOptions.map((item) => (
                 <button
                   key={item.value}
                   type="button"
@@ -273,7 +303,7 @@ export function LeavesDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="leave-start">Data de Início</Label>
+              <Label htmlFor="leave-start">{isEn ? "Start Date" : "Data de Início"}</Label>
               <Input
                 id="leave-start"
                 type="date"
@@ -288,7 +318,7 @@ export function LeavesDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="leave-end">Data de Fim</Label>
+              <Label htmlFor="leave-end">{isEn ? "End Date" : "Data de Fim"}</Label>
               <Input
                 id="leave-end"
                 type="date"
@@ -301,11 +331,11 @@ export function LeavesDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="leave-notes">Observação (opcional)</Label>
+            <Label htmlFor="leave-notes">{isEn ? "Note (optional)" : "Observação (opcional)"}</Label>
             <Input
               id="leave-notes"
               type="text"
-              placeholder="Ex.: Férias regulamentares, recesso coletivo..."
+              placeholder={isEn ? "E.g.: Annual vacation, company recess..." : "Ex.: Férias regulamentares, recesso coletivo..."}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
@@ -320,7 +350,7 @@ export function LeavesDialog({
                 disabled={isSubmitting}
                 className="flex-1"
               >
-                Cancelar Edição
+                {isEn ? "Cancel Edit" : "Cancelar Edição"}
               </Button>
             )}
             <Button
@@ -334,17 +364,17 @@ export function LeavesDialog({
               {isSubmitting ? (
                 <>
                   <Loader2Icon className="size-4 mr-2 animate-spin" />
-                  Salvando...
+                  {isEn ? "Saving..." : "Salvando..."}
                 </>
               ) : editingId ? (
                 <>
                   <CheckIcon className="size-4 mr-1.5" />
-                  Salvar Alterações
+                  {isEn ? "Save Changes" : "Salvar Alterações"}
                 </>
               ) : (
                 <>
                   <PlusIcon className="size-4 mr-1.5" />
-                  Salvar Férias / Recesso
+                  {isEn ? "Save Vacation / Time Off" : "Salvar Férias / Recesso"}
                 </>
               )}
             </Button>
@@ -354,7 +384,7 @@ export function LeavesDialog({
         {currentLeaves.length > 0 && (
           <div className="border-t pt-3 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Períodos Registrados ({currentLeaves.length})
+              {isEn ? `Registered Periods (${currentLeaves.length})` : `Períodos Registrados (${currentLeaves.length})`}
             </p>
             <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
               {currentLeaves.map((leave) => {
@@ -372,7 +402,7 @@ export function LeavesDialog({
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-1.5 font-medium">
                         <span className="capitalize text-orange-600 dark:text-orange-400 font-semibold">
-                          {TYPE_LABELS[leave.type] ?? leave.type}
+                          {typeLabels[leave.type] ?? leave.type}
                         </span>
                         <span>·</span>
                         <span>{formatPeriodDisplay(leave.start_date, leave.end_date)}</span>
@@ -390,7 +420,7 @@ export function LeavesDialog({
                         disabled={isSubmitting || deletingId === leave.id}
                         onClick={() => handleStartEdit(leave)}
                         className="text-muted-foreground hover:text-foreground hover:bg-accent"
-                        title="Editar período de férias"
+                        title={isEn ? "Edit leave period" : "Editar período de férias"}
                       >
                         <PencilIcon className="size-3.5" />
                       </Button>
@@ -401,7 +431,7 @@ export function LeavesDialog({
                         disabled={deletingId === leave.id}
                         onClick={() => handleDelete(leave.id)}
                         className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        title="Excluir período"
+                        title={isEn ? "Delete period" : "Excluir período"}
                       >
                         {deletingId === leave.id ? (
                           <Loader2Icon className="size-3.5 animate-spin" />
@@ -421,7 +451,7 @@ export function LeavesDialog({
           <DialogClose
             render={
               <Button type="button" variant="outline" size="sm">
-                Fechar
+                {isEn ? "Close" : "Fechar"}
               </Button>
             }
           />

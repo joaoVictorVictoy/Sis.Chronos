@@ -127,10 +127,18 @@ export default async function AssinaturaPage() {
           {isManual ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground leading-relaxed">
-                As cobranças do seu plano são gerenciadas diretamente por nossa equipe via{" "}
-                <strong>Pix ou boleto bancário</strong>. Caso deseje renovar antecipadamente, alterar
-                a quantidade de colaboradores ou obter uma segunda via da fatura, entre em contato
-                conosco.
+                {isEn ? (
+                  <>
+                    Your plan billing is managed directly by our team via <strong>Pix or bank invoice</strong>. To
+                    renew early, adjust your user seat count, or request a duplicate invoice, get in touch with us.
+                  </>
+                ) : (
+                  <>
+                    As cobranças do seu plano são gerenciadas diretamente por nossa equipe via{" "}
+                    <strong>Pix ou boleto bancário</strong>. Caso deseje renovar antecipadamente, alterar a quantidade
+                    de colaboradores ou obter uma segunda via da fatura, entre em contato conosco.
+                  </>
+                )}
               </p>
 
               {whatsappUrl && (
@@ -142,14 +150,16 @@ export default async function AssinaturaPage() {
                     className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white hover:bg-emerald-700 gap-2 transition-colors"
                   >
                     <MessageCircleIcon className="size-4" />
-                    Falar com o Comercial via WhatsApp
+                    {isEn ? "Contact Sales via WhatsApp" : "Falar com o Comercial via WhatsApp"}
                   </a>
                 </div>
               )}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              A cobrança da sua assinatura é processada de forma automática.
+              {isEn
+                ? "Your subscription billing is processed automatically."
+                : "A cobrança da sua assinatura é processada de forma automática."}
             </p>
           )}
         </CardContent>
@@ -160,34 +170,58 @@ export default async function AssinaturaPage() {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <SparklesIcon className="size-4 text-primary" />
-            Recursos inclusos no seu plano
+            {isEn ? "Features included in your plan" : "Recursos inclusos no seu plano"}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <ul className="grid gap-2.5 sm:grid-cols-2 text-sm text-muted-foreground">
             <li className="flex items-center gap-2">
               <CheckCircle2Icon className="size-4 text-emerald-600 shrink-0" />
-              <span>Apontamento de horas diário e semanal com cronômetro</span>
+              <span>
+                {isEn
+                  ? "Daily and weekly time tracking with built-in timer"
+                  : "Apontamento de horas diário e semanal com cronômetro"}
+              </span>
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2Icon className="size-4 text-emerald-600 shrink-0" />
-              <span>Custo real hora-homem e margem de contribuição</span>
+              <span>
+                {isEn
+                  ? "Real hourly labor cost and contribution margin"
+                  : "Custo real hora-homem e margem de contribuição"}
+              </span>
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2Icon className="size-4 text-emerald-600 shrink-0" />
-              <span>Painel executivo de rentabilidade por contrato</span>
+              <span>
+                {isEn
+                  ? "Executive profitability dashboard by contract"
+                  : "Painel executivo de rentabilidade por contrato"}
+              </span>
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2Icon className="size-4 text-emerald-600 shrink-0" />
-              <span>Exportação completa de relatórios em Excel e PDF</span>
+              <span>
+                {isEn
+                  ? "Full report exports in Excel and PDF"
+                  : "Exportação completa de relatórios em Excel e PDF"}
+              </span>
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2Icon className="size-4 text-emerald-600 shrink-0" />
-              <span>Isolamento seguro de dados (Row Level Security)</span>
+              <span>
+                {isEn
+                  ? "Secure data isolation (Row Level Security)"
+                  : "Isolamento seguro de dados (Row Level Security)"}
+              </span>
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2Icon className="size-4 text-emerald-600 shrink-0" />
-              <span>Controle de aprovação e fechamento de períodos</span>
+              <span>
+                {isEn
+                  ? "Approval workflow and period closing lock"
+                  : "Controle de aprovação e fechamento de períodos"}
+              </span>
             </li>
           </ul>
         </CardContent>

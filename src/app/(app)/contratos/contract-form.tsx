@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/native-select";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
 import { initialActionState } from "@/lib/actions";
-import { CONTRACT_STATUS_LABELS, PERIODICITY_LABELS, PERIODICITY_MONTHS } from "@/lib/contracts";
+import { getContractStatusLabels, getPeriodicityLabels, PERIODICITY_MONTHS } from "@/lib/contracts";
 import { formatCurrency } from "@/lib/format";
 import type { ContractPeriodicity, Tables } from "@/lib/database.types";
 import { createContractAction, updateContractAction } from "./actions";
@@ -20,6 +21,10 @@ export function ContractForm({
   contract?: Tables<"contracts">;
   today: string;
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
+  const statusLabels = getContractStatusLabels(locale);
+  const periodicityLabels = getPeriodicityLabels(locale);
   const [state, formAction] = useActionState(
     contract ? updateContractAction : createContractAction,
     initialActionState,
@@ -38,12 +43,18 @@ export function ContractForm({
       <FormAlert state={state} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nome do contrato" htmlFor="name" errors={state.fieldErrors?.name}>
-          <Input id="name" name="name" defaultValue={contract?.name} required placeholder="Contabilidade mensal" />
+        <Field label={isEn ? "Contract name" : "Nome do contrato"} htmlFor="name" errors={state.fieldErrors?.name}>
+          <Input
+            id="name"
+            name="name"
+            defaultValue={contract?.name}
+            required
+            placeholder={isEn ? "Monthly accounting" : "Contabilidade mensal"}
+          />
         </Field>
         <Field label="Status" htmlFor="status" errors={state.fieldErrors?.status}>
           <NativeSelect id="status" name="status" defaultValue={contract?.status ?? "ativo"}>
-            {Object.entries(CONTRACT_STATUS_LABELS).map(([value, label]) => (
+            {Object.entries(statusLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -52,13 +63,13 @@ export function ContractForm({
         </Field>
       </div>
 
-      <Field label="Descrição" htmlFor="description" errors={state.fieldErrors?.description}>
+      <Field label={isEn ? "Description" : "Descrição"} htmlFor="description" errors={state.fieldErrors?.description}>
         <Textarea id="description" name="description" defaultValue={contract?.description ?? ""} rows={2} />
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-3 sm:items-start">
         <Field
-          label="Periodicidade"
+          label={isEn ? "Billing cycle" : "Periodicidade"}
           htmlFor="periodicity"
           errors={state.fieldErrors?.periodicity}
         >
@@ -68,7 +79,7 @@ export function ContractForm({
             value={periodicity}
             onChange={(e) => setPeriodicity(e.target.value as ContractPeriodicity)}
           >
-            {Object.entries(PERIODICITY_LABELS).map(([value, label]) => (
+            {Object.entries(periodicityLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -76,9 +87,23 @@ export function ContractForm({
           </NativeSelect>
         </Field>
         <Field
-          label={periodicity === "projeto" ? "Valor total do projeto" : "Valor por período"}
+          label={
+            periodicity === "projeto"
+              ? isEn
+                ? "Total project value"
+                : "Valor total do projeto"
+              : isEn
+                ? "Amount per period"
+                : "Valor por período"
+          }
           htmlFor="amount"
-          hint={monthly !== null && monthly > 0 ? `Equivale a ${formatCurrency(monthly)}/mês` : undefined}
+          hint={
+            monthly !== null && monthly > 0
+              ? isEn
+                ? `Equivalent to ${formatCurrency(monthly, locale)}/mo`
+                : `Equivale a ${formatCurrency(monthly, locale)}/mês`
+              : undefined
+          }
           errors={state.fieldErrors?.amount}
         >
           <Input
@@ -92,9 +117,9 @@ export function ContractForm({
           />
         </Field>
         <Field
-          label="Horas previstas por período"
+          label={isEn ? "Expected hours per period" : "Horas previstas por período"}
           htmlFor="expectedHours"
-          hint="Opcional."
+          hint={isEn ? "Optional." : "Opcional."}
           errors={state.fieldErrors?.expectedHours}
         >
           <Input
@@ -107,13 +132,21 @@ export function ContractForm({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
-        <Field label="Início" htmlFor="startDate" errors={state.fieldErrors?.startDate}>
+        <Field label={isEn ? "Start" : "Início"} htmlFor="startDate" errors={state.fieldErrors?.startDate}>
           <Input id="startDate" name="startDate" type="date" defaultValue={contract?.start_date ?? today} required />
         </Field>
         <Field
-          label="Término"
+          label={isEn ? "End" : "Término"}
           htmlFor="endDate"
-          hint={periodicity === "projeto" ? "Obrigatório em projeto fechado." : "Opcional em recorrentes."}
+          hint={
+            periodicity === "projeto"
+              ? isEn
+                ? "Required for fixed projects."
+                : "Obrigatório em projeto fechado."
+              : isEn
+                ? "Optional for recurring contracts."
+                : "Opcional em recorrentes."
+          }
           errors={state.fieldErrors?.endDate}
         >
           <Input
@@ -125,7 +158,7 @@ export function ContractForm({
           />
         </Field>
         <Field
-          label="Margem desejada (%)"
+          label={isEn ? "Target margin (%)" : "Margem desejada (%)"}
           htmlFor="desiredMargin"
           errors={state.fieldErrors?.desiredMargin}
         >
@@ -138,9 +171,9 @@ export function ContractForm({
           />
         </Field>
         <Field
-          label="Impostos sobre a receita (%)"
+          label={isEn ? "Revenue taxes (%)" : "Impostos sobre a receita (%)"}
           htmlFor="taxRate"
-          hint="Descontado antes do cálculo da margem."
+          hint={isEn ? "Deducted before margin calculation." : "Descontado antes do cálculo da margem."}
           errors={state.fieldErrors?.taxRate}
         >
           <Input
@@ -154,7 +187,9 @@ export function ContractForm({
       </div>
 
       <div>
-        <SubmitButton>{contract ? "Salvar contrato" : "Criar contrato"}</SubmitButton>
+        <SubmitButton>
+          {contract ? (isEn ? "Save contract" : "Salvar contrato") : isEn ? "Create contract" : "Criar contrato"}
+        </SubmitButton>
       </div>
     </form>
   );

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LinkIcon } from "lucide-react";
@@ -14,6 +15,8 @@ import type { AppRole, Tables } from "@/lib/database.types";
 import { accessLinkAction, updateMemberAction } from "./actions";
 
 function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCurrentUser: boolean }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(updateMemberAction, initialActionState);
   const [linkState, linkAction] = useActionState(accessLinkAction, initialActionState);
   const [role, setRole] = useState<AppRole>(member.role);
@@ -25,19 +28,15 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
     canViewCosts !== member.can_view_costs ||
     active !== member.active;
 
-  useEffect(() => {
-    setRole(member.role);
-    setCanViewCosts(member.can_view_costs);
-    setActive(member.active);
-  }, [member.role, member.can_view_costs, member.active]);
-
   return (
     <TableRow>
       <TableCell className="align-top whitespace-normal">
         <div className="grid">
           <span className="font-medium">
             {member.full_name}
-            {isCurrentUser ? <span className="ml-1 text-xs text-muted-foreground">(você)</span> : null}
+            {isCurrentUser ? (
+              <span className="ml-1 text-xs text-muted-foreground">({isEn ? "you" : "você"})</span>
+            ) : null}
           </span>
           <span className="text-xs text-muted-foreground break-all">{member.email}</span>
         </div>
@@ -46,7 +45,7 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
         <form action={formAction} className="flex flex-wrap items-center gap-3 px-3 py-2">
           <input type="hidden" name="profileId" value={member.id} />
           <NativeSelect
-            aria-label={`Perfil de ${member.full_name}`}
+            aria-label={isEn ? `Role of ${member.full_name}` : `Perfil de ${member.full_name}`}
             name="role"
             value={role}
             onChange={(e) => {
@@ -61,9 +60,9 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
               role !== member.role && "border-primary ring-1 ring-primary/40 font-medium",
             )}
           >
-            <option value="colaborador">Colaborador</option>
-            <option value="gestor">Gestor</option>
-            <option value="admin">Administrador</option>
+            <option value="colaborador">{isEn ? "Employee" : "Colaborador"}</option>
+            <option value="gestor">{isEn ? "Manager" : "Gestor"}</option>
+            <option value="admin">{isEn ? "Administrator" : "Administrador"}</option>
           </NativeSelect>
 
           <label className="flex items-center gap-1.5 text-sm whitespace-nowrap">
@@ -72,9 +71,17 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
               checked={canViewCosts}
               onChange={(e) => setCanViewCosts(e.target.checked)}
               disabled={role !== "gestor"}
-              title={role === "gestor" ? undefined : "Disponível apenas para gestores"}
+              title={
+                role === "gestor"
+                  ? undefined
+                  : isEn
+                    ? "Available only for managers"
+                    : "Disponível apenas para gestores"
+              }
             />
-            <span className={role === "gestor" ? "" : "text-muted-foreground"}>Vê custos</span>
+            <span className={role === "gestor" ? "" : "text-muted-foreground"}>
+              {isEn ? "Views costs" : "Vê custos"}
+            </span>
           </label>
 
           <label className="flex items-center gap-1.5 text-sm whitespace-nowrap">
@@ -83,13 +90,13 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
               checked={active}
               onChange={(e) => setActive(e.target.checked)}
             />
-            Ativo
+            {isEn ? "Active" : "Ativo"}
           </label>
 
           {hasChanges ? (
             <div className="flex items-center gap-1.5 animate-in fade-in duration-150">
               <SubmitButton size="sm" variant="default" className="shadow-xs font-medium">
-                Salvar
+                {isEn ? "Save" : "Salvar"}
               </SubmitButton>
               <Button
                 type="button"
@@ -102,7 +109,7 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground h-8 px-2"
               >
-                Cancelar
+                {isEn ? "Cancel" : "Cancelar"}
               </Button>
             </div>
           ) : null}
@@ -119,14 +126,18 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
           <input type="hidden" name="email" value={member.email} />
           <SubmitButton size="xs" variant="ghost">
             <LinkIcon />
-            Link de acesso
+            {isEn ? "Access link" : "Link de acesso"}
           </SubmitButton>
           {linkState.error ? <p className="mt-1 text-xs text-destructive">{linkState.error}</p> : null}
           {linkState.link ? (
             <div className="mt-2 max-w-xl min-w-0">
               <CopyLink
                 link={linkState.link}
-                hint={`Mande para ${member.full_name} criar ou trocar a senha sem depender de e-mail.`}
+                hint={
+                  isEn
+                    ? `Send to ${member.full_name} to create or reset their password without relying on email.`
+                    : `Mande para ${member.full_name} criar ou trocar a senha sem depender de e-mail.`
+                }
               />
             </div>
           ) : null}
@@ -137,6 +148,8 @@ function MemberRow({ member, isCurrentUser }: { member: Tables<"profiles">; isCu
 }
 
 export function MembersTable({ members, currentUserId }: { members: Tables<"profiles">[]; currentUserId: string }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [filter, setFilter] = useState<"active" | "inactive">("active");
 
   const activeMembers = useMemo(
@@ -157,8 +170,12 @@ export function MembersTable({ members, currentUserId }: { members: Tables<"prof
     <>
       <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="grid gap-1">
-          <CardTitle>Membros</CardTitle>
-          <CardDescription>Perfil de acesso, permissão de ver custos individuais e status.</CardDescription>
+          <CardTitle>{isEn ? "Members" : "Membros"}</CardTitle>
+          <CardDescription>
+            {isEn
+              ? "Access role, individual cost visibility permission, and status."
+              : "Perfil de acesso, permissão de ver custos individuais e status."}
+          </CardDescription>
         </div>
 
         {/* Filtro Ativos | Inativos */}
@@ -173,7 +190,7 @@ export function MembersTable({ members, currentUserId }: { members: Tables<"prof
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <span>Ativos</span>
+            <span>{isEn ? "Active" : "Ativos"}</span>
             <span
               className={cn(
                 "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none",
@@ -196,7 +213,7 @@ export function MembersTable({ members, currentUserId }: { members: Tables<"prof
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <span>Inativos</span>
+            <span>{isEn ? "Inactive" : "Inativos"}</span>
             <span
               className={cn(
                 "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none",
@@ -215,8 +232,8 @@ export function MembersTable({ members, currentUserId }: { members: Tables<"prof
         <Table className="table-fixed w-full">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[30%] min-w-[180px]">Pessoa</TableHead>
-              <TableHead className="w-[70%]">Acesso</TableHead>
+              <TableHead className="w-[30%] min-w-[180px]">{isEn ? "Person" : "Pessoa"}</TableHead>
+              <TableHead className="w-[70%]">{isEn ? "Access" : "Acesso"}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -231,10 +248,16 @@ export function MembersTable({ members, currentUserId }: { members: Tables<"prof
               <TableRow>
                 <TableCell colSpan={2} className="text-center text-muted-foreground">
                   {members.length === 0
-                    ? "Nenhum membro ainda."
+                    ? isEn
+                      ? "No members yet."
+                      : "Nenhum membro ainda."
                     : filter === "active"
-                      ? "Nenhum usuário ativo no momento."
-                      : "Nenhum usuário inativo no momento."}
+                      ? isEn
+                        ? "No active users at the moment."
+                        : "Nenhum usuário ativo no momento."
+                      : isEn
+                        ? "No inactive users at the moment."
+                        : "Nenhum usuário inativo no momento."}
                 </TableCell>
               </TableRow>
             ) : null}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
@@ -14,6 +15,8 @@ export function PeriodLockForm({
   lockedThrough: string | null;
   suggestions: { label: string; value: string }[];
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(setPeriodLockAction, initialActionState);
   const [value, setValue] = useState(lockedThrough ?? "");
 
@@ -22,9 +25,9 @@ export function PeriodLockForm({
       <FormAlert state={state} />
       <div className="grid gap-4 sm:grid-cols-[240px_auto] sm:items-end">
         <Field
-          label="Bloquear lançamentos até"
+          label={isEn ? "Lock time entries through" : "Bloquear lançamentos até"}
           htmlFor="lockedThrough"
-          hint="Deixe vazio para liberar tudo."
+          hint={isEn ? "Leave blank to unlock all periods." : "Deixe vazio para liberar tudo."}
           errors={state.fieldErrors?.lockedThrough}
         >
           <Input
@@ -35,7 +38,7 @@ export function PeriodLockForm({
             onChange={(e) => setValue(e.target.value)}
           />
         </Field>
-        <SubmitButton>Salvar fechamento</SubmitButton>
+        <SubmitButton>{isEn ? "Save lock" : "Salvar fechamento"}</SubmitButton>
       </div>
       <div className="flex flex-wrap gap-2">
         {suggestions.map((s) => (
@@ -45,7 +48,7 @@ export function PeriodLockForm({
         ))}
         {value ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => setValue("")}>
-            Liberar período
+            {isEn ? "Unlock period" : "Liberar período"}
           </Button>
         ) : null}
       </div>

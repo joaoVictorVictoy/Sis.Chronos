@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -28,7 +29,7 @@ export type ClientAreaOption = {
 
 type ActivityWithUsage = Tables<"activities"> & { time_entries: { count: number }[] };
 
-function AreaOptions({ areas, selected }: { areas: AreaOption[]; selected?: string }) {
+function AreaOptions({ areas, selected, isEn }: { areas: AreaOption[]; selected?: string; isEn: boolean }) {
   return (
     <>
       {areas
@@ -36,23 +37,23 @@ function AreaOptions({ areas, selected }: { areas: AreaOption[]; selected?: stri
         .map((area) => (
           <option key={area.id} value={area.id}>
             {area.name}
-            {area.active ? "" : " (inativa)"}
+            {area.active ? "" : isEn ? " (inactive)" : " (inativa)"}
           </option>
         ))}
     </>
   );
 }
 
-function ClientOptions({ clients, selected }: { clients: ClientOption[]; selected?: string | null }) {
+function ClientOptions({ clients, selected, isEn }: { clients: ClientOption[]; selected?: string | null; isEn: boolean }) {
   return (
     <>
-      <option value="">Geral (sem cliente)</option>
+      <option value="">{isEn ? "General (no client)" : "Geral (sem cliente)"}</option>
       {clients
         .filter((c) => c.active || c.id === selected)
         .map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
-            {c.active ? "" : " (inativo)"}
+            {c.active ? "" : isEn ? " (inactive)" : " (inativo)"}
           </option>
         ))}
     </>
@@ -70,6 +71,8 @@ export function ActivityForm({
   clientAreas: ClientAreaOption[];
   canManage?: boolean;
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, setState] = useState<ActionState>(initialActionState);
   const [isPending, startTransition] = useTransition();
   const [selectedClientId, setSelectedClientId] = useState<string>("");
@@ -110,43 +113,43 @@ export function ActivityForm({
             : "grid gap-4 sm:grid-cols-[1.5fr_1.5fr_2fr_auto] sm:items-end"
         }
       >
-        <Field label="Cliente" htmlFor="clientId" errors={state.fieldErrors?.clientId}>
+        <Field label={isEn ? "Client" : "Cliente"} htmlFor="clientId" errors={state.fieldErrors?.clientId}>
           <NativeSelect
             id="clientId"
             name="clientId"
             value={selectedClientId}
             onChange={(e) => setSelectedClientId(e.target.value)}
           >
-            <ClientOptions clients={clients} />
+            <ClientOptions clients={clients} isEn={isEn} />
           </NativeSelect>
         </Field>
 
-        <Field label="Área de consultoria" htmlFor="areaId" errors={state.fieldErrors?.areaId}>
+        <Field label={isEn ? "Practice area" : "Área de consultoria"} htmlFor="areaId" errors={state.fieldErrors?.areaId}>
           <NativeSelect id="areaId" name="areaId" defaultValue={defaultArea} required key={selectedClientId}>
-            <AreaOptions areas={availableAreas} />
+            <AreaOptions areas={availableAreas} isEn={isEn} />
           </NativeSelect>
         </Field>
 
-        <Field label="Nome da atividade" htmlFor="name" errors={state.fieldErrors?.name}>
+        <Field label={isEn ? "Activity name" : "Nome da atividade"} htmlFor="name" errors={state.fieldErrors?.name}>
           <Input
             id="name"
             name="name"
             value={activityName}
             onChange={(e) => setActivityName(e.target.value)}
             required
-            placeholder="Ex.: BPO Financeiro"
+            placeholder={isEn ? "E.g.: Financial BPO" : "Ex.: BPO Financeiro"}
           />
         </Field>
 
         {canManage ? (
           <label className="flex items-center gap-2 pb-2 text-sm whitespace-nowrap">
             <NativeCheckbox name="billable" defaultChecked />
-            Faturável
+            {isEn ? "Billable" : "Faturável"}
           </label>
         ) : (
           <input type="hidden" name="billable" value="on" />
         )}
-        <SubmitButton pending={isPending}>Adicionar</SubmitButton>
+        <SubmitButton pending={isPending}>{isEn ? "Add" : "Adicionar"}</SubmitButton>
       </div>
     </form>
   );
@@ -161,6 +164,8 @@ function ActivityRow({
   areas: AreaOption[];
   clients: ClientOption[];
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(updateActivityAction, initialActionState);
 
   return (
@@ -171,32 +176,36 @@ function ActivityRow({
           className="grid items-center gap-3 px-3 py-2 sm:grid-cols-[2fr_1.5fr_1.5fr_auto_auto_auto_auto]"
         >
           <input type="hidden" name="id" value={activity.id} />
-          <Input name="name" defaultValue={activity.name} aria-label="Nome da atividade" required />
+          <Input name="name" defaultValue={activity.name} aria-label={isEn ? "Activity name" : "Nome da atividade"} required />
 
-          <NativeSelect name="clientId" defaultValue={activity.client_id ?? ""} aria-label="Cliente">
-            <ClientOptions clients={clients} selected={activity.client_id} />
+          <NativeSelect name="clientId" defaultValue={activity.client_id ?? ""} aria-label={isEn ? "Client" : "Cliente"}>
+            <ClientOptions clients={clients} selected={activity.client_id} isEn={isEn} />
           </NativeSelect>
 
-          <NativeSelect name="areaId" defaultValue={activity.area_id} aria-label="Área" required>
-            <AreaOptions areas={areas} selected={activity.area_id} />
+          <NativeSelect name="areaId" defaultValue={activity.area_id} aria-label={isEn ? "Area" : "Área"} required>
+            <AreaOptions areas={areas} selected={activity.area_id} isEn={isEn} />
           </NativeSelect>
 
           <label className="flex items-center gap-2 text-sm whitespace-nowrap">
             <NativeCheckbox name="billable" defaultChecked={activity.billable} />
-            Faturável
+            {isEn ? "Billable" : "Faturável"}
           </label>
           <label className="flex items-center gap-2 text-sm whitespace-nowrap">
             <NativeCheckbox name="active" defaultChecked={activity.active} />
-            Ativa
+            {isEn ? "Active" : "Ativa"}
           </label>
           <SubmitButton size="sm" variant="outline">
-            Salvar
+            {isEn ? "Save" : "Salvar"}
           </SubmitButton>
           <DeleteButton
             action={deleteActivityAction}
             hiddenFields={{ id: activity.id }}
-            title="Excluir atividade"
-            description={`Tem certeza que deseja excluir a atividade "${activity.name}"? Se houver histórico de apontamentos, ela será desativada para preservar os relatórios.`}
+            title={isEn ? "Delete activity" : "Excluir atividade"}
+            description={
+              isEn
+                ? `Are you sure you want to delete the activity "${activity.name}"? If there is time entry history, it will be deactivated to preserve reports.`
+                : `Tem certeza que deseja excluir a atividade "${activity.name}"? Se houver histórico de apontamentos, ela será desativada para preservar os relatórios.`
+            }
           />
           {state.error || state.success ? (
             <div className="sm:col-span-7">
@@ -220,6 +229,8 @@ export function ActivitiesTable({
   clients: ClientOption[];
   canManage?: boolean;
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [isExpanded, setIsExpanded] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"active" | "inactive">("active");
   const [clientFilter, setClientFilter] = useState<string>("all");
@@ -256,14 +267,29 @@ export function ActivitiesTable({
         onClick={() => setIsExpanded((prev) => !prev)}
       >
         <div className="flex items-center gap-2">
-          <CardTitle>Atividades cadastradas</CardTitle>
+          <CardTitle>{isEn ? "Registered activities" : "Atividades cadastradas"}</CardTitle>
           <Badge variant="secondary" className="tabular-nums text-xs">
-            {activities.length} {activities.length === 1 ? "atividade" : "atividades"}
+            {activities.length}{" "}
+            {isEn
+              ? activities.length === 1
+                ? "activity"
+                : "activities"
+              : activities.length === 1
+                ? "atividade"
+                : "atividades"}
           </Badge>
         </div>
 
         <span
-          aria-label={isExpanded ? "Ocultar atividades" : "Expandir atividades"}
+          aria-label={
+            isExpanded
+              ? isEn
+                ? "Hide activities"
+                : "Ocultar atividades"
+              : isEn
+                ? "Expand activities"
+                : "Expandir atividades"
+          }
           className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shrink-0"
         >
           {isExpanded ? <ChevronUpIcon className="size-4" /> : <ChevronDownIcon className="size-4" />}
@@ -273,7 +299,7 @@ export function ActivitiesTable({
       {isExpanded ? (
         <CardContent>
           {!activities.length ? (
-            <EmptyState>Nenhuma atividade cadastrada ainda.</EmptyState>
+            <EmptyState>{isEn ? "No activities registered yet." : "Nenhuma atividade cadastrada ainda."}</EmptyState>
           ) : (
             <div className="space-y-4">
               {/* Filtros rápidos */}
@@ -289,7 +315,7 @@ export function ActivitiesTable({
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <span>Ativas</span>
+                    <span>{isEn ? "Active" : "Ativas"}</span>
                     <span
                       className={cn(
                         "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none",
@@ -311,7 +337,7 @@ export function ActivitiesTable({
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <span>Inativas</span>
+                    <span>{isEn ? "Inactive" : "Inativas"}</span>
                     <span
                       className={cn(
                         "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none",
@@ -326,10 +352,10 @@ export function ActivitiesTable({
                 </div>
 
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Filtrar por Cliente:</span>
+                  <span>{isEn ? "Filter by Client:" : "Filtrar por Cliente:"}</span>
                   <NativeSelect value={clientFilter} onChange={(e) => setClientFilter(e.target.value)} className="w-auto h-8 text-xs">
-                    <option value="all">Todos os clientes</option>
-                    <option value="general">Gerais (sem cliente)</option>
+                    <option value="all">{isEn ? "All clients" : "Todos os clientes"}</option>
+                    <option value="general">{isEn ? "General (no client)" : "Gerais (sem cliente)"}</option>
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -339,9 +365,9 @@ export function ActivitiesTable({
                 </div>
 
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Filtrar por Área:</span>
+                  <span>{isEn ? "Filter by Area:" : "Filtrar por Área:"}</span>
                   <NativeSelect value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} className="w-auto h-8 text-xs">
-                    <option value="all">Todas as áreas</option>
+                    <option value="all">{isEn ? "All areas" : "Todas as áreas"}</option>
                     {areas.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
@@ -351,7 +377,9 @@ export function ActivitiesTable({
                 </div>
 
                 <span className="text-xs text-muted-foreground ml-auto">
-                  {filteredActivities.length} de {activities.length} atividade(s)
+                  {isEn
+                    ? `${filteredActivities.length} of ${activities.length} ${activities.length === 1 ? "activity" : "activities"}`
+                    : `${filteredActivities.length} de ${activities.length} atividade(s)`}
                 </span>
               </div>
 
@@ -359,13 +387,13 @@ export function ActivitiesTable({
                 <TableHeader>
                   {canManage ? (
                     <TableRow>
-                      <TableHead colSpan={7}>Atividades</TableHead>
+                      <TableHead colSpan={7}>{isEn ? "Activities" : "Atividades"}</TableHead>
                     </TableRow>
                   ) : (
                     <TableRow>
-                      <TableHead>Nome</TableHead>
-                      <TableHead>Cliente</TableHead>
-                      <TableHead>Área</TableHead>
+                      <TableHead>{isEn ? "Name" : "Nome"}</TableHead>
+                      <TableHead>{isEn ? "Client" : "Cliente"}</TableHead>
+                      <TableHead>{isEn ? "Area" : "Área"}</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   )}
@@ -374,7 +402,9 @@ export function ActivitiesTable({
                   {filteredActivities.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={canManage ? 7 : 4} className="text-center py-6 text-sm text-muted-foreground">
-                        Nenhuma atividade encontrada com os filtros selecionados.
+                        {isEn
+                          ? "No activities found with the selected filters."
+                          : "Nenhuma atividade encontrada com os filtros selecionados."}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -385,14 +415,18 @@ export function ActivitiesTable({
                         <TableRow key={activity.id}>
                           <TableCell className="font-medium">{activity.name}</TableCell>
                           <TableCell className="text-muted-foreground">
-                            {activity.client_id ? clientMap.get(activity.client_id) ?? "Cliente" : "Geral"}
+                            {activity.client_id
+                              ? clientMap.get(activity.client_id) ?? (isEn ? "Client" : "Cliente")
+                              : isEn
+                                ? "General"
+                                : "Geral"}
                           </TableCell>
                           <TableCell className="text-muted-foreground">
-                            {areaMap.get(activity.area_id) ?? "Área"}
+                            {areaMap.get(activity.area_id) ?? (isEn ? "Area" : "Área")}
                           </TableCell>
                           <TableCell>
                             <Badge variant={activity.active ? "outline" : "secondary"}>
-                              {activity.active ? "Ativa" : "Inativa"}
+                              {activity.active ? (isEn ? "Active" : "Ativa") : isEn ? "Inactive" : "Inativa"}
                             </Badge>
                           </TableCell>
                         </TableRow>

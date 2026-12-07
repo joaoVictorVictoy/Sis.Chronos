@@ -9,6 +9,7 @@ import {
   PalmtreeIcon,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
+import { useI18n } from "@/components/i18n-provider";
 import {
   Card,
   CardContent,
@@ -31,6 +32,8 @@ export function MissingDaysCard({
   leaves,
   leaveDays = [],
 }: MissingDaysCardProps) {
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
   const hasMissing = missingDays.length > 0;
 
   return (
@@ -60,17 +63,20 @@ export function MissingDaysCard({
             )}
 
             <CardTitle className="text-base font-semibold">
-              Dias úteis sem apontamento
+              {dict.myAnalytics.missingDaysTitle}
             </CardTitle>
 
             {hasMissing ? (
               <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-                {missingDays.length} {missingDays.length === 1 ? "pendência" : "pendências"}
+                {missingDays.length}{" "}
+                {missingDays.length === 1
+                  ? dict.layout.notifications.pendingSingular
+                  : dict.layout.notifications.pendingPlural}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                 <CalendarCheck2Icon className="size-3" />
-                Regularizado
+                {isEn ? "Up to date" : "Regularizado"}
               </span>
             )}
           </div>
@@ -78,17 +84,26 @@ export function MissingDaysCard({
           <CardDescription className="text-xs">
             {hasMissing ? (
               <span>
-                Você possui {missingDays.length}{" "}
-                {missingDays.length === 1 ? "dia útil sem apontamento" : "dias úteis sem apontamento"}.
+                {isEn
+                  ? `You have ${missingDays.length} ${missingDays.length === 1 ? "business day without entries" : "business days without entries"}.`
+                  : `Você possui ${missingDays.length} ${missingDays.length === 1 ? "dia útil sem apontamento" : "dias úteis sem apontamento"}.`}
                 {lastEntryDate
-                  ? ` Último lançamento em ${formatDate(lastEntryDate)}.`
-                  : " Nenhum lançamento registrado no período."}
+                  ? isEn
+                    ? ` Last entry on ${formatDate(lastEntryDate, locale)}.`
+                    : ` Último lançamento em ${formatDate(lastEntryDate, locale)}.`
+                  : isEn
+                    ? " No entries recorded in this period."
+                    : " Nenhum lançamento registrado no período."}
               </span>
             ) : (
               <span>
                 {lastEntryDate
-                  ? `Último lançamento em ${formatDate(lastEntryDate)}.`
-                  : "Nenhum apontamento registrado no período."}
+                  ? isEn
+                    ? `Last entry on ${formatDate(lastEntryDate, locale)}.`
+                    : `Último lançamento em ${formatDate(lastEntryDate, locale)}.`
+                  : isEn
+                    ? "No entries recorded in this period."
+                    : "Nenhum apontamento registrado no período."}
               </span>
             )}
           </CardDescription>
@@ -98,7 +113,7 @@ export function MissingDaysCard({
         <div className="flex items-center gap-2 shrink-0">
           <LeavesDialog
             currentLeaves={leaves}
-            triggerText="Informar férias / falta / recesso"
+            triggerText={dict.home.collaborator.registerLeaveButton}
             triggerVariant="outline"
             triggerClassName="h-8 text-xs font-medium border-border/70 hover:bg-muted"
           />
@@ -109,12 +124,16 @@ export function MissingDaysCard({
         {!hasMissing ? (
           <p className="text-xs text-muted-foreground flex items-center gap-1.5">
             <span>🎉</span>
-            Nenhum dia útil pendente no período. Todas as horas e ausências estão regularizadas!
+            {isEn
+              ? "No missing business days in this period. All hours and leaves are up to date!"
+              : "Nenhum dia útil pendente no período. Todas as horas e ausências estão regularizadas!"}
           </p>
         ) : (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">
-              Selecione uma data para apontar horas (ou informe falta/férias no botão acima):
+              {isEn
+                ? "Select a date to log hours (or report leave/vacation using the button above):"
+                : "Selecione uma data para apontar horas (ou informe falta/férias no botão acima):"}
             </p>
             <div className="flex flex-wrap gap-2">
               {missingDays.map((day) => (
@@ -122,10 +141,10 @@ export function MissingDaysCard({
                   key={day}
                   href={`/apontamentos?semana=${day}`}
                   className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 hover:bg-muted/70 hover:border-foreground/30 px-2.5 py-1 text-xs font-medium text-foreground transition-colors shadow-2xs"
-                  title="Clique para lançar horas nesta data"
+                  title={isEn ? "Click to log hours for this date" : "Clique para lançar horas nesta data"}
                 >
                   <CalendarX2Icon className="size-3 text-muted-foreground" />
-                  {formatDate(day)}
+                  {formatDate(day, locale)}
                 </Link>
               ))}
             </div>
@@ -136,7 +155,17 @@ export function MissingDaysCard({
           <div className="rounded-md border border-border/50 bg-muted/20 px-3 py-1.5 text-xs text-muted-foreground flex items-center gap-2">
             <PalmtreeIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span>
-              <strong>{leaveDays.length} {leaveDays.length === 1 ? "dia útil considerado" : "dias úteis considerados"} em férias/recesso.</strong> Deduzidos da jornada esperada.
+              <strong>
+                {leaveDays.length}{" "}
+                {isEn
+                  ? leaveDays.length === 1
+                    ? "business day counted as vacation/recess."
+                    : "business days counted as vacation/recess."
+                  : leaveDays.length === 1
+                    ? "dia útil considerado em férias/recesso."
+                    : "dias úteis considerados em férias/recesso."}
+              </strong>{" "}
+              {isEn ? "Deducted from expected hours." : "Deduzidos da jornada esperada."}
             </span>
           </div>
         )}

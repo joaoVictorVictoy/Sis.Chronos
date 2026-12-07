@@ -28,7 +28,7 @@ export function DeleteButton({
   hiddenFields,
   title,
   description,
-  label = "Excluir",
+  label,
   iconOnly = true,
   variant = "ghost",
   className,
@@ -43,6 +43,7 @@ export function DeleteButton({
   className?: string;
 }) {
   const { dict } = useI18n();
+  const resolvedLabel = label ?? dict.common.delete;
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ActionState>(initialActionState);
   const [pending, startTransition] = useTransition();
@@ -75,12 +76,12 @@ export function DeleteButton({
             type="button"
             variant={variant}
             size={iconOnly ? "icon-sm" : "sm"}
-            aria-label={label}
-            title={label}
+            aria-label={resolvedLabel}
+            title={resolvedLabel}
             className={className}
           >
             <Trash2Icon />
-            {iconOnly ? null : label}
+            {iconOnly ? null : resolvedLabel}
           </Button>
         }
       />

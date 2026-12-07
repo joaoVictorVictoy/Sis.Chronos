@@ -2,9 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { enUS, ptBR } from "date-fns/locale";
 import {
-  CalendarDaysIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -14,9 +13,9 @@ import {
   PlusIcon,
   Trash2Icon,
   UsersIcon,
-  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/components/i18n-provider";
 import { cn } from "@/lib/utils";
 import { businessDaysBetween } from "@/lib/time";
 import { Button } from "@/components/ui/button";
@@ -35,7 +34,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,29 +54,41 @@ interface EmployeeLeavesManagerProps {
   defaultEmployeeId?: string;
 }
 
-const TYPE_OPTIONS: { value: LeaveType; label: string; icon: string }[] = [
-  { value: "ferias", label: "Férias", icon: "🏖️" },
-  { value: "recesso", label: "Recesso", icon: "🎉" },
-  { value: "falta", label: "Falta / Ausência", icon: "❌" },
-  { value: "atestado", label: "Atestado médico", icon: "🏥" },
-  { value: "folga", label: "Folga", icon: "☕" },
-  { value: "outro", label: "Outro", icon: "📋" },
-];
-
-const TYPE_LABELS: Record<string, string> = {
-  ferias: "Férias",
-  recesso: "Recesso",
-  falta: "Falta",
-  atestado: "Atestado médico",
-  folga: "Folga",
-  outro: "Outro",
-};
-
 export function EmployeeLeavesManager({
   employees,
   leaves,
   defaultEmployeeId,
 }: EmployeeLeavesManagerProps) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
+
+  const typeOptions: { value: LeaveType; label: string; icon: string }[] = [
+    { value: "ferias", label: isEn ? "Vacation" : "Férias", icon: "🏖️" },
+    { value: "recesso", label: isEn ? "Recess" : "Recesso", icon: "🎉" },
+    { value: "falta", label: isEn ? "Absence" : "Falta / Ausência", icon: "❌" },
+    { value: "atestado", label: isEn ? "Medical leave" : "Atestado médico", icon: "🏥" },
+    { value: "folga", label: isEn ? "Day off" : "Folga", icon: "☕" },
+    { value: "outro", label: isEn ? "Other" : "Outro", icon: "📋" },
+  ];
+
+  const typeLabels: Record<string, string> = isEn
+    ? {
+        ferias: "Vacation",
+        recesso: "Recess",
+        falta: "Absence",
+        atestado: "Medical leave",
+        folga: "Day off",
+        outro: "Other",
+      }
+    : {
+        ferias: "Férias",
+        recesso: "Recesso",
+        falta: "Falta",
+        atestado: "Atestado médico",
+        folga: "Folga",
+        outro: "Outro",
+      };
+
   const [selectedEmpId, setSelectedEmpId] = useState<string>(
     defaultEmployeeId || "all",
   );
@@ -156,15 +166,19 @@ export function EmployeeLeavesManager({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formEmployeeId) {
-      toast.error("Selecione um colaborador.");
+      toast.error(isEn ? "Select an employee." : "Selecione um colaborador.");
       return;
     }
     if (!startDate || !endDate) {
-      toast.error("Preencha as datas de início e término.");
+      toast.error(isEn ? "Fill in start and end dates." : "Preencha as datas de início e término.");
       return;
     }
     if (startDate > endDate) {
-      toast.error("A data de início deve ser anterior ou igual à data de término.");
+      toast.error(
+        isEn
+          ? "Start date must be on or before the end date."
+          : "A data de início deve ser anterior ou igual à data de término.",
+      );
       return;
     }
 
@@ -182,17 +196,17 @@ export function EmployeeLeavesManager({
         if (res.error) {
           toast.error(res.error);
         } else {
-          toast.success("Período atualizado com sucesso!");
+          toast.success(isEn ? "Period updated successfully!" : "Período atualizado com sucesso!");
           setDialogOpen(false);
           resetForm();
         }
       } else {
         if (formEmployeeId === "all") {
-          const activeEmployees = employees.filter((e) => e.active !== false);
-          const targetEmployeeIds = (activeEmployees.length > 0 ? activeEmployees : employees).map((e) => e.id);
+          const currentActive = employees.filter((e) => e.active !== false);
+          const targetEmployeeIds = (currentActive.length > 0 ? currentActive : employees).map((e) => e.id);
 
           if (targetEmployeeIds.length === 0) {
-            toast.error("Nenhum colaborador encontrado para registrar.");
+            toast.error(isEn ? "No employees found to register." : "Nenhum colaborador encontrado para registrar.");
             return;
           }
 
@@ -208,7 +222,9 @@ export function EmployeeLeavesManager({
             toast.error(res.error);
           } else {
             toast.success(
-              `${TYPE_LABELS[type]} registrado para toda a equipe (${targetEmployeeIds.length} colaboradores)!`,
+              isEn
+                ? `${typeLabels[type]} saved for the entire team (${targetEmployeeIds.length} employees)!`
+                : `${typeLabels[type]} registrado para toda a equipe (${targetEmployeeIds.length} colaboradores)!`,
             );
             setDialogOpen(false);
             resetForm();
@@ -225,9 +241,12 @@ export function EmployeeLeavesManager({
           if (res.error) {
             toast.error(res.error);
           } else {
-            const empName = employeesMap.get(formEmployeeId)?.full_name || "o colaborador";
+            const empName =
+              employeesMap.get(formEmployeeId)?.full_name || (isEn ? "the employee" : "o colaborador");
             toast.success(
-              `${TYPE_LABELS[type]} registrado para ${empName}!`,
+              isEn
+                ? `${typeLabels[type]} saved for ${empName}!`
+                : `${typeLabels[type]} registrado para ${empName}!`,
             );
             setDialogOpen(false);
             resetForm();
@@ -236,7 +255,7 @@ export function EmployeeLeavesManager({
       }
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao salvar período.");
+      toast.error(isEn ? "Error saving period." : "Erro ao salvar período.");
     } finally {
       setIsSubmitting(false);
     }
@@ -249,7 +268,7 @@ export function EmployeeLeavesManager({
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success("Período excluído com sucesso.");
+        toast.success(isEn ? "Period deleted successfully." : "Período excluído com sucesso.");
         if (editingLeave?.id === id) {
           setDialogOpen(false);
           resetForm();
@@ -257,7 +276,7 @@ export function EmployeeLeavesManager({
       }
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao excluir período.");
+      toast.error(isEn ? "Error deleting period." : "Erro ao excluir período.");
     } finally {
       setDeletingId(null);
     }
@@ -268,13 +287,17 @@ export function EmployeeLeavesManager({
       const s = parseISO(start);
       const e = parseISO(end);
       const bDays = businessDaysBetween(start, end);
-      const daysText = `${bDays} ${bDays === 1 ? "dia útil" : "dias úteis"}`;
+      const daysText = isEn
+        ? `${bDays} ${bDays === 1 ? "business day" : "business days"}`
+        : `${bDays} ${bDays === 1 ? "dia útil" : "dias úteis"}`;
+      const pattern = isEn ? "MM/dd/yyyy" : "dd/MM/yyyy";
+      const dateLocale = isEn ? enUS : ptBR;
       if (start === end) {
-        return `${format(s, "dd/MM/yyyy", { locale: ptBR })} (${daysText})`;
+        return `${format(s, pattern, { locale: dateLocale })} (${daysText})`;
       }
-      return `${format(s, "dd/MM/yyyy", { locale: ptBR })} até ${format(e, "dd/MM/yyyy", { locale: ptBR })} (${daysText})`;
+      return `${format(s, pattern, { locale: dateLocale })} ${isEn ? "to" : "até"} ${format(e, pattern, { locale: dateLocale })} (${daysText})`;
     } catch {
-      return `${start} até ${end}`;
+      return `${start} ${isEn ? "to" : "até"} ${end}`;
     }
   };
 
@@ -287,10 +310,12 @@ export function EmployeeLeavesManager({
         >
           <CardTitle className="flex items-center gap-2 text-lg">
             <PalmtreeIcon className="size-5 text-orange-500" />
-            Férias e Recessos da Equipe
+            {isEn ? "Team Vacations & Time Off" : "Férias e Recessos da Equipe"}
           </CardTitle>
           <CardDescription>
-            Cadastre, altere ou exclua períodos de férias e recessos dos colaboradores.
+            {isEn
+              ? "Add, edit, or remove vacation and time-off periods for employees."
+              : "Cadastre, altere ou exclua períodos de férias e recessos dos colaboradores."}
           </CardDescription>
         </div>
 
@@ -299,7 +324,7 @@ export function EmployeeLeavesManager({
           {activeEmployees.length > 1 && (
             <div className="flex items-center gap-2">
               <Label htmlFor="select-emp" className="sr-only">
-                Colaborador
+                {isEn ? "Employee" : "Colaborador"}
               </Label>
               <select
                 id="select-emp"
@@ -308,7 +333,7 @@ export function EmployeeLeavesManager({
                 className="h-8 rounded-lg border border-input bg-background text-foreground px-2.5 py-1 text-xs font-medium shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 style={{ colorScheme: "dark light" }}
               >
-                <option value="all">Todos os colaboradores</option>
+                <option value="all">{isEn ? "All employees" : "Todos os colaboradores"}</option>
                 {activeEmployees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.full_name}
@@ -324,14 +349,30 @@ export function EmployeeLeavesManager({
             className="h-8 px-3 text-xs bg-orange-600 hover:bg-orange-700 text-white font-medium shadow-xs"
           >
             <PlusIcon className="size-3.5 mr-1.5" />
-            Adicionar Férias / Recesso
+            {isEn ? "Add Vacation / Time Off" : "Adicionar Férias / Recesso"}
           </Button>
 
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            aria-label={isExpanded ? "Ocultar períodos" : "Expandir períodos"}
-            title={isExpanded ? "Ocultar períodos" : "Expandir períodos"}
+            aria-label={
+              isExpanded
+                ? isEn
+                  ? "Hide periods"
+                  : "Ocultar períodos"
+                : isEn
+                  ? "Expand periods"
+                  : "Expandir períodos"
+            }
+            title={
+              isExpanded
+                ? isEn
+                  ? "Hide periods"
+                  : "Ocultar períodos"
+                : isEn
+                  ? "Expand periods"
+                  : "Expandir períodos"
+            }
             className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer shrink-0"
           >
             {isExpanded ? <ChevronUpIcon className="size-4" /> : <ChevronDownIcon className="size-4" />}
@@ -346,7 +387,14 @@ export function EmployeeLeavesManager({
             <PalmtreeIcon className="size-8 mx-auto mb-2 text-muted-foreground/60" />
             <p className="font-medium text-foreground">
               {selectedEmpId === "all" ? (
-                "Nenhum período de férias ou recesso registrado para a equipe."
+                isEn
+                  ? "No vacation or time-off periods registered for the team."
+                  : "Nenhum período de férias ou recesso registrado para a equipe."
+              ) : isEn ? (
+                <>
+                  No vacation or time-off periods registered for{" "}
+                  <strong>{selectedEmployee?.full_name || "this employee"}</strong>.
+                </>
               ) : (
                 <>
                   Nenhum período de férias ou recesso registrado para{" "}
@@ -355,7 +403,9 @@ export function EmployeeLeavesManager({
               )}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Clique em &quot;Adicionar Férias / Recesso&quot; acima para registrar ausências.
+              {isEn
+                ? 'Click "Add Vacation / Time Off" above to record absences.'
+                : 'Clique em "Adicionar Férias / Recesso" acima para registrar ausências.'}
             </p>
           </div>
         ) : (
@@ -363,10 +413,24 @@ export function EmployeeLeavesManager({
             <div className="flex items-center justify-between text-xs text-muted-foreground pb-1">
               <span>
                 {selectedEmpId === "all" ? (
+                  isEn ? (
+                    <>
+                      Showing {employeeLeaves.length}{" "}
+                      {employeeLeaves.length === 1 ? "registered period" : "registered periods"} for{" "}
+                      <strong className="text-foreground">the entire team</strong>
+                    </>
+                  ) : (
+                    <>
+                      Mostrando {employeeLeaves.length}{" "}
+                      {employeeLeaves.length === 1 ? "período registrado" : "períodos registrados"} de{" "}
+                      <strong className="text-foreground">toda a equipe</strong>
+                    </>
+                  )
+                ) : isEn ? (
                   <>
-                    Mostrando {employeeLeaves.length}{" "}
-                    {employeeLeaves.length === 1 ? "período registrado" : "períodos registrados"} de{" "}
-                    <strong className="text-foreground">toda a equipe</strong>
+                    Showing {employeeLeaves.length}{" "}
+                    {employeeLeaves.length === 1 ? "registered period" : "registered periods"} for{" "}
+                    <strong className="text-foreground">{selectedEmployee?.full_name}</strong>
                   </>
                 ) : (
                   <>
@@ -392,9 +456,11 @@ export function EmployeeLeavesManager({
                         {selectedEmpId === "all" && (
                           <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-foreground border border-border/40">
                             <UsersIcon className="size-3 text-muted-foreground" />
-                            {emp?.full_name || "Colaborador"}
+                            {emp?.full_name || (isEn ? "Employee" : "Colaborador")}
                             {emp?.active === false && (
-                              <span className="text-[10px] text-muted-foreground font-normal">(Inativo)</span>
+                              <span className="text-[10px] text-muted-foreground font-normal">
+                                ({isEn ? "Inactive" : "Inativo"})
+                              </span>
                             )}
                           </span>
                         )}
@@ -405,7 +471,7 @@ export function EmployeeLeavesManager({
                           {leave.type === "falta" && "❌"}
                           {leave.type === "atestado" && "🏥"}
                           {leave.type === "outro" && "📋"}
-                          {TYPE_LABELS[leave.type] ?? leave.type}
+                          {typeLabels[leave.type] ?? leave.type}
                         </span>
                         <span className="font-semibold text-foreground">
                           {formatPeriodDisplay(leave.start_date, leave.end_date)}
@@ -413,7 +479,7 @@ export function EmployeeLeavesManager({
                       </div>
                       {leave.notes && (
                         <p className="text-xs text-muted-foreground pl-0.5">
-                          Observação: {leave.notes}
+                          {isEn ? "Note:" : "Observação:"} {leave.notes}
                         </p>
                       )}
                     </div>
@@ -428,7 +494,7 @@ export function EmployeeLeavesManager({
                         className="h-8 gap-1 text-xs"
                       >
                         <PencilIcon className="size-3.5" />
-                        Editar
+                        {isEn ? "Edit" : "Editar"}
                       </Button>
                       <Button
                         type="button"
@@ -443,7 +509,7 @@ export function EmployeeLeavesManager({
                         ) : (
                           <Trash2Icon className="size-3.5" />
                         )}
-                        Excluir
+                        {isEn ? "Delete" : "Excluir"}
                       </Button>
                     </div>
                   </div>
@@ -461,18 +527,29 @@ export function EmployeeLeavesManager({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <PalmtreeIcon className="size-5 text-orange-500" />
-              {editingLeave ? "Alterar Férias / Recesso" : "Registrar Férias / Recesso"}
+              {editingLeave
+                ? isEn
+                  ? "Edit Vacation / Time Off"
+                  : "Alterar Férias / Recesso"
+                : isEn
+                  ? "Log Vacation / Time Off"
+                  : "Registrar Férias / Recesso"}
             </DialogTitle>
             <DialogDescription>
               {editingLeave ? (
                 <>
-                  Colaborador:{" "}
-                  <strong>{employeesMap.get(editingLeave.employee_id || "")?.full_name || "Colaborador"}</strong>
+                  {isEn ? "Employee:" : "Colaborador:"}{" "}
+                  <strong>
+                    {employeesMap.get(editingLeave.employee_id || "")?.full_name ||
+                      (isEn ? "Employee" : "Colaborador")}
+                  </strong>
                 </>
               ) : formEmployeeId === "all" ? (
-                "O período será aplicado para todos os colaboradores ativos da equipe."
+                isEn
+                  ? "This period will be applied to all active team members."
+                  : "O período será aplicado para todos os colaboradores ativos da equipe."
               ) : (
-                `Colaborador: ${employeesMap.get(formEmployeeId)?.full_name || "Selecione o colaborador"}`
+                `${isEn ? "Employee:" : "Colaborador:"} ${employeesMap.get(formEmployeeId)?.full_name || (isEn ? "Select employee" : "Selecione o colaborador")}`
               )}
             </DialogDescription>
           </DialogHeader>
@@ -481,7 +558,7 @@ export function EmployeeLeavesManager({
             {/* Seletor de Colaborador no Dialog (quando não estiver editando e houver mais de um ativo) */}
             {!editingLeave && activeEmployees.length > 1 && (
               <div className="space-y-1.5">
-                <Label htmlFor="dialog-emp-select">Colaborador</Label>
+                <Label htmlFor="dialog-emp-select">{isEn ? "Employee" : "Colaborador"}</Label>
                 <select
                   id="dialog-emp-select"
                   value={formEmployeeId}
@@ -489,8 +566,12 @@ export function EmployeeLeavesManager({
                   className="w-full h-9 rounded-md border border-input bg-background text-foreground px-3 py-1 text-xs font-medium shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   style={{ colorScheme: "dark light" }}
                 >
-                  <option value="all">🌟 Toda a equipe (todos os colaboradores ativos)</option>
-                  <optgroup label="Colaborador individual">
+                  <option value="all">
+                    {isEn
+                      ? "🌟 Entire team (all active employees)"
+                      : "🌟 Toda a equipe (todos os colaboradores ativos)"}
+                  </option>
+                  <optgroup label={isEn ? "Individual employee" : "Colaborador individual"}>
                     {activeEmployees.map((emp) => (
                       <option key={emp.id} value={emp.id}>
                         {emp.full_name}
@@ -502,9 +583,9 @@ export function EmployeeLeavesManager({
             )}
             {/* Seletor de Tipo em Botões/Pills (sem problemas de fundo branco) */}
             <div className="space-y-1.5">
-              <Label>Tipo de Ausência</Label>
+              <Label>{isEn ? "Absence Type" : "Tipo de Ausência"}</Label>
               <div className="grid grid-cols-4 gap-1.5">
-                {TYPE_OPTIONS.map((item) => (
+                {typeOptions.map((item) => (
                   <button
                     key={item.value}
                     type="button"
@@ -525,7 +606,7 @@ export function EmployeeLeavesManager({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="manager-leave-start">Data de Início</Label>
+                <Label htmlFor="manager-leave-start">{isEn ? "Start Date" : "Data de Início"}</Label>
                 <Input
                   id="manager-leave-start"
                   type="date"
@@ -540,7 +621,7 @@ export function EmployeeLeavesManager({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="manager-leave-end">Data de Fim</Label>
+                <Label htmlFor="manager-leave-end">{isEn ? "End Date" : "Data de Fim"}</Label>
                 <Input
                   id="manager-leave-end"
                   type="date"
@@ -553,11 +634,11 @@ export function EmployeeLeavesManager({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="manager-leave-notes">Observação (opcional)</Label>
+              <Label htmlFor="manager-leave-notes">{isEn ? "Note (optional)" : "Observação (opcional)"}</Label>
               <Input
                 id="manager-leave-notes"
                 type="text"
-                placeholder="Ex.: Férias regulamentares de 15 dias..."
+                placeholder={isEn ? "E.g.: 15-day annual vacation..." : "Ex.: Férias regulamentares de 15 dias..."}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -567,7 +648,7 @@ export function EmployeeLeavesManager({
               <DialogClose
                 render={
                   <Button type="button" variant="outline" size="sm" disabled={isSubmitting}>
-                    Cancelar
+                    {isEn ? "Cancel" : "Cancelar"}
                   </Button>
                 }
               />
@@ -583,17 +664,17 @@ export function EmployeeLeavesManager({
                 {isSubmitting ? (
                   <>
                     <Loader2Icon className="size-4 mr-1.5 animate-spin" />
-                    Salvando...
+                    {isEn ? "Saving..." : "Salvando..."}
                   </>
                 ) : editingLeave ? (
                   <>
                     <CheckIcon className="size-4 mr-1.5" />
-                    Salvar Alterações
+                    {isEn ? "Save Changes" : "Salvar Alterações"}
                   </>
                 ) : (
                   <>
                     <PlusIcon className="size-4 mr-1.5" />
-                    Registrar Período
+                    {isEn ? "Save Period" : "Registrar Período"}
                   </>
                 )}
               </Button>

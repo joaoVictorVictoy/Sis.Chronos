@@ -97,6 +97,7 @@ export function ClientHoursView({
   initialClientId?: string;
 }) {
   const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
   const ch = dict.dashboard.clientHours;
   const clients = report.clients;
 
@@ -129,8 +130,8 @@ export function ClientHoursView({
 
     return {
       id: ALL_CLIENTS_ID,
-      name: "Geral (Todos os Clientes)",
-      legalName: "Todos os Clientes Consolidados",
+      name: ch.allClientsName,
+      legalName: isEn ? "All Clients Consolidated" : "Todos os Clientes Consolidados",
       active: true,
       totalMinutes,
       totalHours,
@@ -147,7 +148,7 @@ export function ClientHoursView({
       byContract: [],
       entries: allEntries,
     };
-  }, [clients]);
+  }, [clients, ch.allClientsName, isEn]);
 
   // Encontra o cliente inicial: passado por param, ou o primeiro com horas, ou o primeiro da lista
   const defaultClient = useMemo(() => {
@@ -204,16 +205,16 @@ export function ClientHoursView({
       <div className="flex items-center gap-1 rounded-lg border bg-muted/40 px-2 py-1 text-xs shadow-2xs">
         <ArrowUpDownIcon className="size-3 text-muted-foreground shrink-0" />
         <select
-          aria-label="Organizar empresas"
-          title="Organizar empresas"
+          aria-label={isEn ? "Sort companies" : "Organizar empresas"}
+          title={isEn ? "Sort companies" : "Organizar empresas"}
           value={companySortOrder}
           onChange={(e) => setCompanySortOrder(e.target.value as CompanySortOrder)}
           className="bg-transparent text-xs font-medium text-foreground focus:outline-none cursor-pointer"
         >
-          <option value="hours">Mais horas</option>
-          <option value="client_hours">Empresa (Mais horas)</option>
-          <option value="client_asc">Empresa (A–Z)</option>
-          <option value="client_desc">Empresa (Z–A)</option>
+          <option value="hours">{isEn ? "Most hours" : "Mais horas"}</option>
+          <option value="client_hours">{isEn ? "Company (Most hours)" : "Empresa (Mais horas)"}</option>
+          <option value="client_asc">{isEn ? "Company (A–Z)" : "Empresa (A–Z)"}</option>
+          <option value="client_desc">{isEn ? "Company (Z–A)" : "Empresa (Z–A)"}</option>
         </select>
       </div>
     ) : null;
@@ -1070,7 +1071,9 @@ export function ClientHoursView({
               })}
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
-              Utilize o filtro de período no topo da página para consultar outros meses ou selecione outro cliente.
+              {isEn
+                ? "Use the period filter at the top of the page to view other months or select another client."
+                : "Utilize o filtro de período no topo da página para consultar outros meses ou selecione outro cliente."}
             </p>
           </CardContent>
         </Card>
@@ -1082,10 +1085,14 @@ export function ClientHoursView({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <ListFilterIcon className="size-4 text-primary" />
-                  <span className="text-sm font-semibold">Filtros Cruzados do Cliente</span>
+                  <span className="text-sm font-semibold">
+                    {isEn ? "Client Cross-Filters" : "Filtros Cruzados do Cliente"}
+                  </span>
                   {isAnyFilterActive && (
                     <Badge variant="secondary" className="text-[11px] font-normal">
-                      Filtro ativo · dados consolidados recalculados
+                      {isEn
+                        ? "Active filter · consolidated data recalculated"
+                        : "Filtro ativo · dados consolidados recalculados"}
                     </Badge>
                   )}
                 </div>
@@ -1102,7 +1109,7 @@ export function ClientHoursView({
                       }`}
                     >
                       <LayersIcon className="size-3.5" />
-                      Por Área de Atuação
+                      {isEn ? "By Practice Area" : "Por Área de Atuação"}
                       <Badge variant="secondary" className="text-[10px] py-0 px-1 ml-0.5">
                         {byAreaDynamic.length}
                       </Badge>
@@ -1118,7 +1125,7 @@ export function ClientHoursView({
                       }`}
                     >
                       <TagIcon className="size-3.5" />
-                      Por Atividade
+                      {isEn ? "By Activity" : "Por Atividade"}
                       <Badge variant="secondary" className="text-[10px] py-0 px-1 ml-0.5">
                         {byActivityDynamic.length}
                       </Badge>
@@ -1134,7 +1141,7 @@ export function ClientHoursView({
                       }`}
                     >
                       <UsersIcon className="size-3.5" />
-                      Por Colaborador
+                      {isEn ? "By Employee" : "Por Colaborador"}
                       <Badge variant="secondary" className="text-[10px] py-0 px-1 ml-0.5">
                         {byEmployeeDynamic.length}
                       </Badge>
@@ -1149,7 +1156,7 @@ export function ClientHoursView({
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      Visão Completa
+                      {isEn ? "Full View" : "Visão Completa"}
                     </button>
                   </div>
 
@@ -1162,7 +1169,7 @@ export function ClientHoursView({
                       className="h-7 gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       <RotateCcwIcon className="size-3.5" />
-                      Limpar filtros
+                      {isEn ? "Clear filters" : "Limpar filtros"}
                     </Button>
                   )}
                 </div>
@@ -1174,7 +1181,7 @@ export function ClientHoursView({
                 {/* 1. Filtro por Colaborador */}
                 <div className="grid gap-1">
                   <label htmlFor="filter-employee" className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <UsersIcon className="size-3" /> Colaborador
+                    <UsersIcon className="size-3" /> {isEn ? "Employee" : "Colaborador"}
                   </label>
                   <select
                     id="filter-employee"
@@ -1182,7 +1189,11 @@ export function ClientHoursView({
                     onChange={(e) => setEmployeeFilter(e.target.value)}
                     className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs focus:outline-none focus:ring-1 focus:ring-ring"
                   >
-                    <option value="todos">Todos os colaboradores ({filterOptions.employees.length})</option>
+                    <option value="todos">
+                      {isEn
+                        ? `All employees (${filterOptions.employees.length})`
+                        : `Todos os colaboradores (${filterOptions.employees.length})`}
+                    </option>
                     {filterOptions.employees.map((e) => (
                       <option key={e.id} value={e.id}>
                         {e.name}
@@ -1194,7 +1205,7 @@ export function ClientHoursView({
                 {/* 2. Filtro por Área de Atuação */}
                 <div className="grid gap-1">
                   <label htmlFor="filter-area" className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <LayersIcon className="size-3" /> Área de Atuação
+                    <LayersIcon className="size-3" /> {isEn ? "Practice Area" : "Área de Atuação"}
                   </label>
                   <select
                     id="filter-area"
@@ -1202,7 +1213,11 @@ export function ClientHoursView({
                     onChange={(e) => setAreaFilter(e.target.value)}
                     className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs focus:outline-none focus:ring-1 focus:ring-ring"
                   >
-                    <option value="todas">Todas as áreas ({filterOptions.areas.length})</option>
+                    <option value="todas">
+                      {isEn
+                        ? `All areas (${filterOptions.areas.length})`
+                        : `Todas as áreas (${filterOptions.areas.length})`}
+                    </option>
                     {filterOptions.areas.map((area) => (
                       <option key={area} value={area}>
                         {area}
@@ -1214,7 +1229,7 @@ export function ClientHoursView({
                 {/* 3. Filtro por Atividade */}
                 <div className="grid gap-1">
                   <label htmlFor="filter-activity" className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <TagIcon className="size-3" /> Atividade
+                    <TagIcon className="size-3" /> {isEn ? "Activity" : "Atividade"}
                   </label>
                   <select
                     id="filter-activity"
@@ -1222,7 +1237,11 @@ export function ClientHoursView({
                     onChange={(e) => setActivityFilter(e.target.value)}
                     className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs focus:outline-none focus:ring-1 focus:ring-ring"
                   >
-                    <option value="todas">Todas as atividades ({filterOptions.activities.length})</option>
+                    <option value="todas">
+                      {isEn
+                        ? `All activities (${filterOptions.activities.length})`
+                        : `Todas as atividades (${filterOptions.activities.length})`}
+                    </option>
                     {filterOptions.activities
                       .filter((act) => areaFilter === "todas" || act.areaName === areaFilter)
                       .map((act) => (
@@ -1236,7 +1255,7 @@ export function ClientHoursView({
                 {/* 4. Filtro por Faturabilidade */}
                 <div className="grid gap-1">
                   <label htmlFor="filter-billable" className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <CheckCircle2Icon className="size-3" /> Tipo
+                    <CheckCircle2Icon className="size-3" /> {isEn ? "Type" : "Tipo"}
                   </label>
                   <select
                     id="filter-billable"
@@ -1244,22 +1263,22 @@ export function ClientHoursView({
                     onChange={(e) => setBillableFilter(e.target.value as "todos" | "sim" | "nao")}
                     className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs focus:outline-none focus:ring-1 focus:ring-ring"
                   >
-                    <option value="todos">Faturáveis e Internas</option>
-                    <option value="sim">Apenas faturáveis</option>
-                    <option value="nao">Apenas internas / não faturáveis</option>
+                    <option value="todos">{isEn ? "Billable & Internal" : "Faturáveis e Internas"}</option>
+                    <option value="sim">{isEn ? "Billable only" : "Apenas faturáveis"}</option>
+                    <option value="nao">{isEn ? "Internal / non-billable only" : "Apenas internas / não faturáveis"}</option>
                   </select>
                 </div>
 
                 {/* 5. Busca Textual */}
                 <div className="grid gap-1">
                   <label htmlFor="filter-search" className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <SearchIcon className="size-3" /> Busca rápida
+                    <SearchIcon className="size-3" /> {isEn ? "Quick search" : "Busca rápida"}
                   </label>
                   <div className="relative">
                     <SearchIcon className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                     <Input
                       id="filter-search"
-                      placeholder="Descrição, contrato..."
+                      placeholder={isEn ? "Description, contract..." : "Descrição, contrato..."}
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       className="pl-8 text-xs h-9"
@@ -1278,14 +1297,25 @@ export function ClientHoursView({
                   <div className="flex flex-wrap items-center gap-2">
                     <LayersIcon className="size-4 text-primary" />
                     <CardTitle className="text-base font-semibold">
-                      Horas Consolidadas Por Área de Atuação
+                      {isEn ? "Consolidated Hours by Practice Area" : "Horas Consolidadas Por Área de Atuação"}
                     </CardTitle>
                     <Badge variant="secondary" className="tabular-nums text-xs">
-                      {byAreaDynamic.length} {byAreaDynamic.length === 1 ? "área ativa" : "áreas ativas"}
+                      {byAreaDynamic.length}{" "}
+                      {isEn
+                        ? byAreaDynamic.length === 1
+                          ? "active area"
+                          : "active areas"
+                        : byAreaDynamic.length === 1
+                          ? "área ativa"
+                          : "áreas ativas"}
                     </Badge>
                     <InfoTooltip
                       side="right"
-                      text="Distribuição do tempo e custo por especialidade jurídica/consultoria. Clique em cada área para detalhar as atividades executadas."
+                      text={
+                        isEn
+                          ? "Distribution of time and cost by practice area/specialty. Click an area to see detailed activities."
+                          : "Distribuição do tempo e custo por especialidade jurídica/consultoria. Clique em cada área para detalhar as atividades executadas."
+                      }
                     />
                   </div>
 
@@ -1300,14 +1330,15 @@ export function ClientHoursView({
                     {areaFilter !== "todas" && (
                       <Badge variant="outline" className="text-xs gap-1 py-0.5 px-2">
                         <span>
-                          Filtrado pela área: <strong className="text-foreground">{areaFilter}</strong>
+                          {isEn ? "Filtered by area:" : "Filtrado pela área:"}{" "}
+                          <strong className="text-foreground">{areaFilter}</strong>
                         </span>
                         <button
                           type="button"
                           onClick={() => setAreaFilter("todas")}
                           className="ml-0.5 rounded-full p-0.5 hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-                          aria-label="Remover filtro de área"
-                          title="Remover filtro de área"
+                          aria-label={isEn ? "Remove area filter" : "Remover filtro de área"}
+                          title={isEn ? "Remove area filter" : "Remover filtro de área"}
                         >
                           <XIcon className="size-3" />
                         </button>
@@ -1320,7 +1351,9 @@ export function ClientHoursView({
               <CardContent className="grid gap-3 pt-0">
                 {byAreaDynamic.length === 0 ? (
                   <p className="py-6 text-center text-xs text-muted-foreground">
-                    Nenhuma área encontrada para os filtros selecionados.
+                    {isEn
+                      ? "No practice areas found for the selected filters."
+                      : "Nenhuma área encontrada para os filtros selecionados."}
                   </p>
                 ) : (
                   byAreaDynamic.map((area) => {
@@ -1341,22 +1374,29 @@ export function ClientHoursView({
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold text-base text-foreground">{area.name}</span>
                               <Badge variant="outline" className="text-xs">
-                                {area.activitiesCount} {area.activitiesCount === 1 ? "atividade" : "atividades"}
+                                {area.activitiesCount}{" "}
+                                {isEn
+                                  ? area.activitiesCount === 1
+                                    ? "activity"
+                                    : "activities"
+                                  : area.activitiesCount === 1
+                                    ? "atividade"
+                                    : "atividades"}
                               </Badge>
                               {areaFilter === "todas" ? (
                                 <button
                                   type="button"
                                   onClick={() => setAreaFilter(area.name)}
                                   className="text-[11px] text-primary hover:underline cursor-pointer"
-                                  title="Filtrar todo o relatório por esta área"
+                                  title={isEn ? "Filter entire report by this area" : "Filtrar todo o relatório por esta área"}
                                 >
-                                  (Filtrar só esta área)
+                                  {isEn ? "(Filter this area only)" : "(Filtrar só esta área)"}
                                 </button>
                               ) : null}
                             </div>
                             {area.employees.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-muted-foreground">
-                                <span className="font-medium text-foreground">Equipe:</span>
+                                <span className="font-medium text-foreground">{isEn ? "Team:" : "Equipe:"}</span>
                                 {area.employees.map((emp) => (
                                   <span
                                     key={emp.id}
@@ -1377,7 +1417,7 @@ export function ClientHoursView({
                               </span>
                               {!isSlimView && (
                                 <span className="text-xs text-muted-foreground">
-                                  {area.percentage.toFixed(1)}% do tempo
+                                  {isEn ? `${area.percentage.toFixed(1)}% of time` : `${area.percentage.toFixed(1)}% do tempo`}
                                 </span>
                               )}
                             </div>
@@ -1385,10 +1425,10 @@ export function ClientHoursView({
                             {!isSlimView && canSeeCosts && (
                               <div className="w-28 text-right border-l pl-3 hidden sm:block">
                                 <span className="text-sm font-semibold text-foreground block">
-                                  {area.cost > 0 ? formatCurrency(area.cost) : "—"}
+                                  {area.cost > 0 ? formatCurrency(area.cost, locale) : "—"}
                                 </span>
                                 <span className="text-xs text-muted-foreground">
-                                  {formatPercent(area.billableShare / 100)} faturável
+                                  {formatPercent(area.billableShare / 100, locale)} {isEn ? "billable" : "faturável"}
                                 </span>
                               </div>
                             )}
@@ -1399,7 +1439,15 @@ export function ClientHoursView({
                               size="sm"
                               onClick={() => toggleAreaExpand(area.name)}
                               className="h-8 w-8 p-0 shrink-0 cursor-pointer"
-                              title={isExpanded ? "Ocultar detalhamento da área" : "Ver detalhamento da área"}
+                              title={
+                                isExpanded
+                                  ? isEn
+                                    ? "Hide area breakdown"
+                                    : "Ocultar detalhamento da área"
+                                  : isEn
+                                    ? "View area breakdown"
+                                    : "Ver detalhamento da área"
+                              }
                             >
                               {isExpanded ? <ChevronUpIcon className="size-4" /> : <ChevronDownIcon className="size-4" />}
                             </Button>
@@ -1423,7 +1471,9 @@ export function ClientHoursView({
                                 <div className="flex items-center gap-2">
                                   <span className="flex items-center gap-1.5">
                                     <TagIcon className="size-3.5 text-primary" />
-                                    Atividades executadas ({area.activities.length}):
+                                    {isEn
+                                      ? `Activities performed (${area.activities.length}):`
+                                      : `Atividades executadas (${area.activities.length}):`}
                                   </span>
                                   <button
                                     type="button"
@@ -1431,8 +1481,12 @@ export function ClientHoursView({
                                     className="text-[11px] font-normal text-muted-foreground hover:text-primary underline cursor-pointer"
                                   >
                                     {areAllAreaActivitiesExpanded(area.name, area.activities)
-                                      ? "(Recolher todas)"
-                                      : "(Expandir colaboradores de todas)"}
+                                      ? isEn
+                                        ? "(Collapse all)"
+                                        : "(Recolher todas)"
+                                      : isEn
+                                        ? "(Expand employees for all)"
+                                        : "(Expandir colaboradores de todas)"}
                                   </button>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 shrink-0 tabular-nums text-muted-foreground text-[11px] font-medium">
@@ -1450,7 +1504,7 @@ export function ClientHoursView({
                                       }`}
                                     >
                                       <TagIcon className="size-3" />
-                                      Atividades
+                                      {isEn ? "Activities" : "Atividades"}
                                     </button>
                                     <button
                                       type="button"
@@ -1462,7 +1516,7 @@ export function ClientHoursView({
                                       }`}
                                     >
                                       <BriefcaseIcon className="size-3" />
-                                      Por Empresa
+                                      {isEn ? "By Company" : "Por Empresa"}
                                     </button>
                                   </div>
 
@@ -1476,8 +1530,8 @@ export function ClientHoursView({
                                           ? "bg-background text-foreground shadow-2xs font-semibold"
                                           : "text-muted-foreground hover:text-foreground"
                                       }`}
-                                      title="Visualização em Linhas/Lista"
-                                      aria-label="Visualização em Linhas/Lista"
+                                      title={isEn ? "List view" : "Visualização em Linhas/Lista"}
+                                      aria-label={isEn ? "List view" : "Visualização em Linhas/Lista"}
                                     >
                                       <LayoutListIcon className="size-3.5" />
                                     </button>
@@ -1489,23 +1543,23 @@ export function ClientHoursView({
                                           ? "bg-background text-foreground shadow-2xs font-semibold"
                                           : "text-muted-foreground hover:text-foreground"
                                       }`}
-                                      title="Visualização em Grade"
-                                      aria-label="Visualização em Grade"
+                                      title={isEn ? "Grid view" : "Visualização em Grade"}
+                                      aria-label={isEn ? "Grid view" : "Visualização em Grade"}
                                     >
                                       <LayoutGridIcon className="size-3.5" />
                                     </button>
                                   </div>
 
-                                  <span className="w-16 text-right">Horas</span>
+                                  <span className="w-16 text-right">{isEn ? "Hours" : "Horas"}</span>
                                   {!isSlimView ? (
                                     <div className="flex items-center gap-2">
-                                      <span className="w-14 text-right">Part. %</span>
-                                      {canSeeCosts && <span className="w-20 text-right">Custo</span>}
+                                      <span className="w-14 text-right">{isEn ? "Share %" : "Part. %"}</span>
+                                      {canSeeCosts && <span className="w-20 text-right">{isEn ? "Cost" : "Custo"}</span>}
                                       <button
                                         type="button"
                                         onClick={() => setIsSlimView(true)}
                                         className="text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted cursor-pointer transition-colors"
-                                        title="Ocultar % e Custo"
+                                        title={isEn ? "Hide % and Cost" : "Ocultar % e Custo"}
                                       >
                                         <EyeOffIcon className="size-3.5" />
                                       </button>
@@ -1515,7 +1569,7 @@ export function ClientHoursView({
                                       type="button"
                                       onClick={() => setIsSlimView(false)}
                                       className="text-muted-foreground hover:text-primary p-1 rounded hover:bg-muted cursor-pointer transition-colors"
-                                      title="Mostrar % e Custo"
+                                      title={isEn ? "Show % and Cost" : "Mostrar % e Custo"}
                                     >
                                       <EyeIcon className="size-3.5" />
                                     </button>
@@ -1550,45 +1604,58 @@ export function ClientHoursView({
                                                   {cl.name}
                                                 </span>
                                               </div>
-                                              <Badge variant="outline" className="text-[10px] py-0 px-1.5 shrink-0 font-normal">
-                                                {cl.activities.length} {cl.activities.length === 1 ? "atividade" : "atividades"}
-                                              </Badge>
-                                            </div>
+                                                <Badge variant="outline" className="text-[10px] py-0 px-1.5 shrink-0 font-normal">
+                                                  {cl.activities.length}{" "}
+                                                  {isEn
+                                                    ? cl.activities.length === 1
+                                                      ? "activity"
+                                                      : "activities"
+                                                    : cl.activities.length === 1
+                                                      ? "atividade"
+                                                      : "atividades"}
+                                                </Badge>
+                                              </div>
 
-                                            <div className="flex items-baseline justify-between border-b pb-2 mb-2">
-                                              <div>
-                                                <span className="text-lg font-bold tabular-nums text-foreground">
-                                                  {formatHours(cl.hours)}
-                                                </span>
-                                                {!isSlimView && (
-                                                  <span className="text-[11px] text-muted-foreground ml-1.5 tabular-nums">
-                                                    ({cl.percentageInArea.toFixed(1)}%)
+                                              <div className="flex items-baseline justify-between border-b pb-2 mb-2">
+                                                <div>
+                                                  <span className="text-lg font-bold tabular-nums text-foreground">
+                                                    {formatHours(cl.hours)}
+                                                  </span>
+                                                  {!isSlimView && (
+                                                    <span className="text-[11px] text-muted-foreground ml-1.5 tabular-nums">
+                                                      ({cl.percentageInArea.toFixed(1)}%)
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                {!isSlimView && canSeeCosts && cl.cost > 0 && (
+                                                  <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                                                    {formatCurrency(cl.cost, locale)}
                                                   </span>
                                                 )}
                                               </div>
-                                              {!isSlimView && canSeeCosts && cl.cost > 0 && (
-                                                <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                                                  {formatCurrency(cl.cost)}
-                                                </span>
-                                              )}
                                             </div>
-                                          </div>
 
-                                          <div>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                setExpandedAreaClients((prev) => ({
-                                                  ...prev,
-                                                  [areaClKey]: !(prev[areaClKey] ?? false),
-                                                }))
-                                              }
-                                              className="w-full flex items-center justify-between text-[11px] text-muted-foreground hover:text-primary transition-colors py-0.5 cursor-pointer"
-                                            >
-                                              <span className="flex items-center gap-1 font-medium">
-                                                <TagIcon className="size-3" />
-                                                {isClExpanded ? "Ocultar atividades" : `Ver ${cl.activities.length} ${cl.activities.length === 1 ? "atividade" : "atividades"}`}
-                                              </span>
+                                            <div>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setExpandedAreaClients((prev) => ({
+                                                    ...prev,
+                                                    [areaClKey]: !(prev[areaClKey] ?? false),
+                                                  }))
+                                                }
+                                                className="w-full flex items-center justify-between text-[11px] text-muted-foreground hover:text-primary transition-colors py-0.5 cursor-pointer"
+                                              >
+                                                <span className="flex items-center gap-1 font-medium">
+                                                  <TagIcon className="size-3" />
+                                                  {isClExpanded
+                                                    ? isEn
+                                                      ? "Hide activities"
+                                                      : "Ocultar atividades"
+                                                    : isEn
+                                                      ? `View ${cl.activities.length} ${cl.activities.length === 1 ? "activity" : "activities"}`
+                                                      : `Ver ${cl.activities.length} ${cl.activities.length === 1 ? "atividade" : "atividades"}`}
+                                                </span>
                                               {isClExpanded ? (
                                                 <ChevronDownIcon className="size-3.5 text-primary" />
                                               ) : (
@@ -1611,7 +1678,7 @@ export function ClientHoursView({
                                                         variant={act.billable ? "outline" : "secondary"}
                                                         className="text-[9px] py-0 px-1 shrink-0"
                                                       >
-                                                        {act.billable ? "Faturável" : "Interna"}
+                                                        {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
                                                       </Badge>
                                                     </div>
                                                     <span className="font-semibold tabular-nums text-foreground shrink-0">
@@ -1652,64 +1719,71 @@ export function ClientHoursView({
                                               )}
                                               <BriefcaseIcon className="size-3.5 text-primary shrink-0" />
                                               <span className="font-semibold text-foreground truncate">{cl.name}</span>
-                                              <Badge variant="outline" className="text-[10px] py-0 px-1 font-normal text-muted-foreground shrink-0">
-                                                {cl.activities.length} {cl.activities.length === 1 ? "atividade" : "atividades"}
-                                              </Badge>
-                                            </div>
-                                            <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                                              <span className="font-bold text-foreground w-16 text-right">
-                                                {formatHours(cl.hours)}
-                                              </span>
-                                              {!isSlimView && (
-                                                <span className="text-muted-foreground text-[11px] w-14 text-right">
-                                                  {cl.percentageInArea.toFixed(1)}%
-                                                </span>
-                                              )}
-                                              {!isSlimView && canSeeCosts && (
-                                                <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                                  {cl.cost > 0 ? formatCurrency(cl.cost) : "—"}
-                                                </span>
-                                              )}
-                                            </div>
-                                          </button>
+                                               <Badge variant="outline" className="text-[10px] py-0 px-1 font-normal text-muted-foreground shrink-0">
+                                                 {cl.activities.length}{" "}
+                                                 {isEn
+                                                   ? cl.activities.length === 1
+                                                     ? "activity"
+                                                     : "activities"
+                                                   : cl.activities.length === 1
+                                                     ? "atividade"
+                                                     : "atividades"}
+                                               </Badge>
+                                             </div>
+                                             <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                                               <span className="font-bold text-foreground w-16 text-right">
+                                                 {formatHours(cl.hours)}
+                                               </span>
+                                               {!isSlimView && (
+                                                 <span className="text-muted-foreground text-[11px] w-14 text-right">
+                                                   {cl.percentageInArea.toFixed(1)}%
+                                                 </span>
+                                               )}
+                                               {!isSlimView && canSeeCosts && (
+                                                 <span className="text-muted-foreground text-[11px] w-20 text-right">
+                                                   {cl.cost > 0 ? formatCurrency(cl.cost, locale) : "—"}
+                                                 </span>
+                                               )}
+                                             </div>
+                                           </button>
 
-                                          {isClExpanded && (
-                                            <div className="mt-1 ml-5 pl-2.5 border-l border-primary/30 grid gap-1 pt-1">
-                                              {cl.activities.map((act) => (
-                                                <div
-                                                  key={act.id}
-                                                  className="flex items-center justify-between text-xs py-1 px-2 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors"
-                                                >
-                                                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                                                    <span className="font-medium truncate text-foreground text-[11px]">
-                                                      {act.name}
-                                                    </span>
-                                                    <Badge
-                                                      variant={act.billable ? "outline" : "secondary"}
-                                                      className="text-[9px] py-0 px-1 shrink-0"
-                                                    >
-                                                      {act.billable ? "Faturável" : "Interna"}
-                                                    </Badge>
-                                                  </div>
-                                                  <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                                                    <span className="font-medium text-foreground w-16 text-right text-[11px]">
-                                                      {formatHours(act.hours)}
-                                                    </span>
-                                                    {!isSlimView && (
-                                                      <span className="text-muted-foreground text-[11px] w-14 text-right">
-                                                        {act.percentageInArea.toFixed(1)}%
-                                                      </span>
-                                                    )}
-                                                    {!isSlimView && canSeeCosts && (
-                                                      <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                                        {act.cost > 0 ? formatCurrency(act.cost) : "—"}
-                                                      </span>
-                                                    )}
-                                                  </div>
-                                                </div>
-                                              ))}
-                                            </div>
-                                          )}
+                                           {isClExpanded && (
+                                             <div className="mt-1 ml-5 pl-2.5 border-l border-primary/30 grid gap-1 pt-1">
+                                               {cl.activities.map((act) => (
+                                                 <div
+                                                   key={act.id}
+                                                   className="flex items-center justify-between text-xs py-1 px-2 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors"
+                                                 >
+                                                   <div className="flex items-center gap-2 min-w-0 pr-2">
+                                                     <span className="font-medium truncate text-foreground text-[11px]">
+                                                       {act.name}
+                                                     </span>
+                                                     <Badge
+                                                       variant={act.billable ? "outline" : "secondary"}
+                                                       className="text-[9px] py-0 px-1 shrink-0"
+                                                     >
+                                                       {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
+                                                     </Badge>
+                                                   </div>
+                                                   <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                                                     <span className="font-medium text-foreground w-16 text-right text-[11px]">
+                                                       {formatHours(act.hours)}
+                                                     </span>
+                                                     {!isSlimView && (
+                                                       <span className="text-muted-foreground text-[11px] w-14 text-right">
+                                                         {act.percentageInArea.toFixed(1)}%
+                                                       </span>
+                                                     )}
+                                                     {!isSlimView && canSeeCosts && (
+                                                       <span className="text-muted-foreground text-[11px] w-20 text-right">
+                                                         {act.cost > 0 ? formatCurrency(act.cost, locale) : "—"}
+                                                       </span>
+                                                     )}
+                                                   </div>
+                                                 </div>
+                                               ))}
+                                             </div>
+                                           )}
                                         </div>
                                       );
                                     })}
@@ -1753,7 +1827,7 @@ export function ClientHoursView({
                                               variant={act.billable ? "outline" : "secondary"}
                                               className="text-[10px] py-0 px-1 shrink-0"
                                             >
-                                              {act.billable ? "Faturável" : "Interna"}
+                                              {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
                                             </Badge>
                                           </div>
 
@@ -1770,7 +1844,7 @@ export function ClientHoursView({
                                             </div>
                                             {!isSlimView && canSeeCosts && (
                                               <span className="text-xs font-semibold text-foreground tabular-nums">
-                                                {act.cost > 0 ? formatCurrency(act.cost) : "—"}
+                                                {act.cost > 0 ? formatCurrency(act.cost, locale) : "—"}
                                               </span>
                                             )}
                                           </div>
@@ -1785,7 +1859,13 @@ export function ClientHoursView({
                                             <span className="inline-flex items-center gap-1.5 text-[11px]">
                                               <UsersIcon className="size-3 text-primary" />
                                               <span className="font-medium text-foreground">{act.employees.length}</span>{" "}
-                                              {act.employees.length === 1 ? "colaborador" : "colaboradores"}
+                                              {isEn
+                                                ? act.employees.length === 1
+                                                  ? "employee"
+                                                  : "employees"
+                                                : act.employees.length === 1
+                                                  ? "colaborador"
+                                                  : "colaboradores"}
                                             </span>
                                             {isActExpanded ? (
                                               <ChevronUpIcon className="size-3.5 text-primary" />
@@ -1820,7 +1900,7 @@ export function ClientHoursView({
                                                     )}
                                                     {!isSlimView && canSeeCosts && (
                                                       <span className="text-muted-foreground text-[10px]">
-                                                        {emp.cost > 0 ? formatCurrency(emp.cost) : "—"}
+                                                        {emp.cost > 0 ? formatCurrency(emp.cost, locale) : "—"}
                                                       </span>
                                                     )}
                                                   </div>
@@ -1853,7 +1933,15 @@ export function ClientHoursView({
                                             <button
                                               type="button"
                                               className="p-0.5 text-muted-foreground hover:text-primary shrink-0 transition-transform"
-                                              aria-label={isActExpanded ? "Recolher atividade" : "Expandir atividade"}
+                                              aria-label={
+                                                isActExpanded
+                                                  ? isEn
+                                                    ? "Collapse activity"
+                                                    : "Recolher atividade"
+                                                  : isEn
+                                                    ? "Expand activity"
+                                                    : "Expandir atividade"
+                                              }
                                             >
                                               {isActExpanded ? (
                                                 <ChevronDownIcon className="size-3.5 text-primary" />
@@ -1865,7 +1953,7 @@ export function ClientHoursView({
                                               <Badge
                                                 variant="outline"
                                                 className="text-[10px] py-0 px-1.5 font-medium text-primary border-primary/30 bg-primary/5 shrink-0 max-w-44 truncate"
-                                                title={`Empresa: ${(act as { clientName?: string }).clientName}`}
+                                                title={`${isEn ? "Company" : "Empresa"}: ${(act as { clientName?: string }).clientName}`}
                                               >
                                                 {(act as { clientName?: string }).clientName}
                                               </Badge>
@@ -1875,11 +1963,18 @@ export function ClientHoursView({
                                               variant={act.billable ? "outline" : "secondary"}
                                               className="text-[10px] py-0 px-1 shrink-0"
                                             >
-                                              {act.billable ? "Faturável" : "Interna"}
+                                              {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
                                             </Badge>
                                             <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1 shrink-0 ml-1">
                                               <UsersIcon className="size-3" />
-                                              {act.employees.length} {act.employees.length === 1 ? "colaborador" : "colaboradores"}
+                                              {act.employees.length}{" "}
+                                              {isEn
+                                                ? act.employees.length === 1
+                                                  ? "employee"
+                                                  : "employees"
+                                                : act.employees.length === 1
+                                                  ? "colaborador"
+                                                  : "colaboradores"}
                                             </span>
                                           </div>
 
@@ -1894,7 +1989,7 @@ export function ClientHoursView({
                                             )}
                                             {!isSlimView && canSeeCosts && (
                                               <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                                {act.cost > 0 ? formatCurrency(act.cost) : "—"}
+                                                {act.cost > 0 ? formatCurrency(act.cost, locale) : "—"}
                                               </span>
                                             )}
                                           </div>
@@ -1904,11 +1999,11 @@ export function ClientHoursView({
                                         {isActExpanded && (
                                           <div className="mt-0.5 mb-2 ml-4 mr-2 border-l-2 border-primary/30 pl-3 grid gap-1">
                                             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-2 py-0.5 border-b border-border/40">
-                                              <span>Colaborador na atividade</span>
+                                              <span>{isEn ? "Employee on activity" : "Colaborador na atividade"}</span>
                                               <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                                                <span className="w-16 text-right">Horas</span>
-                                                {!isSlimView && <span className="w-14 text-right">Part. %</span>}
-                                                {!isSlimView && canSeeCosts && <span className="w-20 text-right">Custo</span>}
+                                                <span className="w-16 text-right">{isEn ? "Hours" : "Horas"}</span>
+                                                {!isSlimView && <span className="w-14 text-right">{isEn ? "Share %" : "Part. %"}</span>}
+                                                {!isSlimView && canSeeCosts && <span className="w-20 text-right">{isEn ? "Cost" : "Custo"}</span>}
                                               </div>
                                             </div>
                                             {act.employees.map((emp) => (
@@ -1935,7 +2030,7 @@ export function ClientHoursView({
                                                   )}
                                                   {!isSlimView && canSeeCosts && (
                                                     <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                                      {emp.cost > 0 ? formatCurrency(emp.cost) : "—"}
+                                                      {emp.cost > 0 ? formatCurrency(emp.cost, locale) : "—"}
                                                     </span>
                                                   )}
                                                 </div>
@@ -1966,11 +2061,27 @@ export function ClientHoursView({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-2">
                     <TagIcon className="size-4 text-primary" />
-                    <CardTitle className="text-base font-semibold">Atividades Executadas no Cliente</CardTitle>
+                    <CardTitle className="text-base font-semibold">
+                      {isEn ? "Activities Performed for Client" : "Atividades Executadas no Cliente"}
+                    </CardTitle>
                     <Badge variant="secondary" className="tabular-nums text-xs">
-                      {byActivityDynamic.length} {byActivityDynamic.length === 1 ? "atividade" : "atividades"}
+                      {byActivityDynamic.length}{" "}
+                      {isEn
+                        ? byActivityDynamic.length === 1
+                          ? "activity"
+                          : "activities"
+                        : byActivityDynamic.length === 1
+                          ? "atividade"
+                          : "atividades"}
                     </Badge>
-                    <InfoTooltip side="right" text="Tempo dedicado por tipo de tarefa/atividade individual." />
+                    <InfoTooltip
+                      side="right"
+                      text={
+                        isEn
+                          ? "Time spent per individual task/activity type."
+                          : "Tempo dedicado por tipo de tarefa/atividade individual."
+                      }
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -1986,8 +2097,8 @@ export function ClientHoursView({
                             ? "bg-background text-foreground shadow-2xs font-semibold"
                             : "text-muted-foreground hover:text-foreground"
                         }`}
-                        title="Visualização em Linhas/Lista"
-                        aria-label="Visualização em Linhas/Lista"
+                        title={isEn ? "List view" : "Visualização em Linhas/Lista"}
+                        aria-label={isEn ? "List view" : "Visualização em Linhas/Lista"}
                       >
                         <LayoutListIcon className="size-3.5" />
                       </button>
@@ -1999,8 +2110,8 @@ export function ClientHoursView({
                             ? "bg-background text-foreground shadow-2xs font-semibold"
                             : "text-muted-foreground hover:text-foreground"
                         }`}
-                        title="Visualização em Grade"
-                        aria-label="Visualização em Grade"
+                        title={isEn ? "Grid view" : "Visualização em Grade"}
+                        aria-label={isEn ? "Grid view" : "Visualização em Grade"}
                       >
                         <LayoutGridIcon className="size-3.5" />
                       </button>
@@ -2022,7 +2133,13 @@ export function ClientHoursView({
                       className="h-7 text-xs gap-1 shadow-xs cursor-pointer"
                     >
                       <UsersIcon className="size-3.5" />
-                      {showActivityEmployees ? "Esconder colaboradores" : "Mostrar colaboradores"}
+                      {showActivityEmployees
+                        ? isEn
+                          ? "Hide employees"
+                          : "Esconder colaboradores"
+                        : isEn
+                          ? "Show employees"
+                          : "Mostrar colaboradores"}
                     </Button>
                   </div>
                 </div>
@@ -2030,7 +2147,9 @@ export function ClientHoursView({
               <CardContent className="grid gap-3 pt-0">
                 {byActivityDynamic.length === 0 ? (
                   <p className="py-6 text-center text-xs text-muted-foreground">
-                    Nenhuma atividade encontrada para os filtros selecionados.
+                    {isEn
+                      ? "No activities found for the selected filters."
+                      : "Nenhuma atividade encontrada para os filtros selecionados."}
                   </p>
                 ) : activityLayout === "grid" ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -2046,7 +2165,7 @@ export function ClientHoursView({
                                 <Badge
                                   variant="outline"
                                   className="text-[9px] py-0 px-1 font-medium text-primary border-primary/30 bg-primary/5 mb-1 inline-flex max-w-full truncate"
-                                  title={`Empresa: ${(act as { clientName?: string }).clientName}`}
+                                  title={`${isEn ? "Company" : "Empresa"}: ${(act as { clientName?: string }).clientName}`}
                                 >
                                   {(act as { clientName?: string }).clientName}
                                 </Badge>
@@ -2055,14 +2174,14 @@ export function ClientHoursView({
                                 {act.name}
                               </span>
                               <span className="text-[11px] text-muted-foreground block mt-0.5">
-                                Área: <strong className="text-foreground font-normal">{act.areaName}</strong>
+                                {isEn ? "Area:" : "Área:"} <strong className="text-foreground font-normal">{act.areaName}</strong>
                               </span>
                             </div>
                             <Badge
                               variant={act.billable ? "outline" : "secondary"}
                               className="text-[10px] py-0 px-1 shrink-0"
                             >
-                              {act.billable ? "Faturável" : "Interna"}
+                              {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
                             </Badge>
                           </div>
 
@@ -2079,7 +2198,7 @@ export function ClientHoursView({
                             </div>
                             {!isSlimView && canSeeCosts && (
                               <span className="text-xs font-semibold text-foreground tabular-nums">
-                                {act.cost > 0 ? formatCurrency(act.cost) : "—"}
+                                {act.cost > 0 ? formatCurrency(act.cost, locale) : "—"}
                               </span>
                             )}
                           </div>
@@ -2121,7 +2240,7 @@ export function ClientHoursView({
                             <Badge
                               variant="outline"
                               className="text-[10px] py-0 px-1.5 font-medium text-primary border-primary/30 bg-primary/5 shrink-0 max-w-44 truncate"
-                              title={`Empresa: ${(act as { clientName?: string }).clientName}`}
+                              title={`${isEn ? "Company" : "Empresa"}: ${(act as { clientName?: string }).clientName}`}
                             >
                               {(act as { clientName?: string }).clientName}
                             </Badge>
@@ -2131,7 +2250,7 @@ export function ClientHoursView({
                             variant={act.billable ? "outline" : "secondary"}
                             className="text-[10px] py-0 px-1.5 shrink-0"
                           >
-                            {act.billable ? "Faturável" : "Interna"}
+                            {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
                           </Badge>
                           {showActivityEmployees && act.employees.map((emp) => (
                             <span
@@ -2152,13 +2271,15 @@ export function ClientHoursView({
                           )}
                           {!isSlimView && canSeeCosts && (
                             <span className="text-xs text-muted-foreground w-20 text-right">
-                              {act.cost > 0 ? formatCurrency(act.cost) : "—"}
+                              {act.cost > 0 ? formatCurrency(act.cost, locale) : "—"}
                             </span>
                           )}
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span>Área: <strong className="text-foreground font-normal">{act.areaName}</strong></span>
+                        <span>
+                          {isEn ? "Area:" : "Área:"} <strong className="text-foreground font-normal">{act.areaName}</strong>
+                        </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
                         <div
@@ -2182,13 +2303,26 @@ export function ClientHoursView({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-2">
                     <UsersIcon className="size-4 text-primary" />
-                    <CardTitle className="text-base font-semibold">Equipe Alocada no Cliente</CardTitle>
+                    <CardTitle className="text-base font-semibold">
+                      {isEn ? "Team Assigned to Client" : "Equipe Alocada no Cliente"}
+                    </CardTitle>
                     <Badge variant="secondary" className="tabular-nums text-xs">
-                      {byEmployeeDynamic.length} {byEmployeeDynamic.length === 1 ? "pessoa" : "pessoas"}
+                      {byEmployeeDynamic.length}{" "}
+                      {isEn
+                        ? byEmployeeDynamic.length === 1
+                          ? "person"
+                          : "people"
+                        : byEmployeeDynamic.length === 1
+                          ? "pessoa"
+                          : "pessoas"}
                     </Badge>
                     <InfoTooltip
                       side="right"
-                      text="Distribuição das horas e atividades executadas por cada colaborador da equipe."
+                      text={
+                        isEn
+                          ? "Distribution of hours and activities performed by each team member."
+                          : "Distribuição das horas e atividades executadas por cada colaborador da equipe."
+                      }
                     />
                   </div>
 
@@ -2206,7 +2340,7 @@ export function ClientHoursView({
                         }`}
                       >
                         <LayersIcon className="size-3" />
-                        Por Área
+                        {isEn ? "By Area" : "Por Área"}
                       </button>
                       <button
                         type="button"
@@ -2218,7 +2352,7 @@ export function ClientHoursView({
                         }`}
                       >
                         <BriefcaseIcon className="size-3" />
-                        Por Empresa
+                        {isEn ? "By Company" : "Por Empresa"}
                       </button>
                     </div>
 
@@ -2232,8 +2366,8 @@ export function ClientHoursView({
                             ? "bg-background text-foreground shadow-2xs font-semibold"
                             : "text-muted-foreground hover:text-foreground"
                         }`}
-                        title="Visualização em Linhas/Lista"
-                        aria-label="Visualização em Linhas/Lista"
+                        title={isEn ? "List view" : "Visualização em Linhas/Lista"}
+                        aria-label={isEn ? "List view" : "Visualização em Linhas/Lista"}
                       >
                         <LayoutListIcon className="size-3.5" />
                       </button>
@@ -2245,8 +2379,8 @@ export function ClientHoursView({
                             ? "bg-background text-foreground shadow-2xs font-semibold"
                             : "text-muted-foreground hover:text-foreground"
                         }`}
-                        title="Visualização em Grade (Quadrados)"
-                        aria-label="Visualização em Grade (Quadrados)"
+                        title={isEn ? "Grid view (cards)" : "Visualização em Grade (Quadrados)"}
+                        aria-label={isEn ? "Grid view (cards)" : "Visualização em Grade (Quadrados)"}
                       >
                         <LayoutGridIcon className="size-3.5" />
                       </button>
@@ -2262,7 +2396,9 @@ export function ClientHoursView({
               <CardContent className="grid gap-3 pt-0">
                 {byEmployeeDynamic.length === 0 ? (
                   <p className="py-6 text-center text-xs text-muted-foreground">
-                    Nenhum colaborador encontrado para os filtros selecionados.
+                    {isEn
+                      ? "No employees found for the selected filters."
+                      : "Nenhum colaborador encontrado para os filtros selecionados."}
                   </p>
                 ) : (
                   byEmployeeDynamic.map((emp) => {
@@ -2290,7 +2426,7 @@ export function ClientHoursView({
                               <span className="font-semibold text-foreground text-sm block truncate">{emp.name}</span>
                               {emp.areas.length > 0 && (
                                 <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
-                                  <span className="font-medium text-foreground">Áreas:</span>
+                                  <span className="font-medium text-foreground">{isEn ? "Areas:" : "Áreas:"}</span>
                                   {emp.areas.map((ar) => (
                                     <span
                                       key={ar.name}
@@ -2316,7 +2452,7 @@ export function ClientHoursView({
                             )}
                             {!isSlimView && canSeeCosts && (
                               <span className="text-xs text-muted-foreground w-20 text-right">
-                                {emp.cost > 0 ? formatCurrency(emp.cost) : "—"}
+                                {emp.cost > 0 ? formatCurrency(emp.cost, locale) : "—"}
                               </span>
                             )}
                           </div>
@@ -2334,11 +2470,15 @@ export function ClientHoursView({
                         {isEmpExpanded && employeeGroupBy === "areas" && emp.areas.length > 0 && (
                           <div className="mt-2 ml-4 mr-1 border-l-2 border-primary/30 pl-3 grid gap-2.5">
                             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-2 py-0.5 border-b border-border/40">
-                              <span>Atividades organizadas por Área ({emp.totalActivitiesCount})</span>
+                              <span>
+                                {isEn
+                                  ? `Activities grouped by Area (${emp.totalActivitiesCount})`
+                                  : `Atividades organizadas por Área (${emp.totalActivitiesCount})`}
+                              </span>
                               <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                                <span className="w-16 text-right">Horas</span>
-                                {!isSlimView && <span className="w-14 text-right">Part. %</span>}
-                                {!isSlimView && canSeeCosts && <span className="w-20 text-right">Custo</span>}
+                                <span className="w-16 text-right">{isEn ? "Hours" : "Horas"}</span>
+                                {!isSlimView && <span className="w-14 text-right">{isEn ? "Share %" : "Part. %"}</span>}
+                                {!isSlimView && canSeeCosts && <span className="w-20 text-right">{isEn ? "Cost" : "Custo"}</span>}
                               </div>
                             </div>
 
@@ -2366,7 +2506,14 @@ export function ClientHoursView({
                                             </span>
                                           </div>
                                           <Badge variant="outline" className="text-[10px] py-0 px-1.5 shrink-0 font-normal">
-                                            {ar.activities.length} {ar.activities.length === 1 ? "atividade" : "atividades"}
+                                            {ar.activities.length}{" "}
+                                            {isEn
+                                              ? ar.activities.length === 1
+                                                ? "activity"
+                                                : "activities"
+                                              : ar.activities.length === 1
+                                                ? "atividade"
+                                                : "atividades"}
                                           </Badge>
                                         </div>
 
@@ -2383,7 +2530,7 @@ export function ClientHoursView({
                                           </div>
                                           {!isSlimView && canSeeCosts && ar.cost > 0 && (
                                             <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                                              {formatCurrency(ar.cost)}
+                                              {formatCurrency(ar.cost, locale)}
                                             </span>
                                           )}
                                         </div>
@@ -2403,8 +2550,12 @@ export function ClientHoursView({
                                           <span className="flex items-center gap-1 font-medium">
                                             <TagIcon className="size-3" />
                                             {isAreaBlockExpanded
-                                              ? "Ocultar atividades"
-                                              : `Ver ${ar.activities.length} ${ar.activities.length === 1 ? "atividade" : "atividades"}`}
+                                              ? isEn
+                                                ? "Hide activities"
+                                                : "Ocultar atividades"
+                                              : isEn
+                                                ? `View ${ar.activities.length} ${ar.activities.length === 1 ? "activity" : "activities"}`
+                                                : `Ver ${ar.activities.length} ${ar.activities.length === 1 ? "atividade" : "atividades"}`}
                                           </span>
                                           {isAreaBlockExpanded ? (
                                             <ChevronDownIcon className="size-3.5 text-primary" />
@@ -2475,7 +2626,14 @@ export function ClientHoursView({
                                     <LayersIcon className="size-3.5 text-primary shrink-0" />
                                     <span className="font-bold text-foreground truncate">{ar.name}</span>
                                     <Badge variant="outline" className="text-[10px] py-0 px-1 font-normal text-muted-foreground shrink-0">
-                                      {ar.activities.length} {ar.activities.length === 1 ? "atividade" : "atividades"}
+                                      {ar.activities.length}{" "}
+                                      {isEn
+                                        ? ar.activities.length === 1
+                                          ? "activity"
+                                          : "activities"
+                                        : ar.activities.length === 1
+                                          ? "atividade"
+                                          : "atividades"}
                                     </Badge>
                                   </div>
 
@@ -2490,7 +2648,7 @@ export function ClientHoursView({
                                     )}
                                     {!isSlimView && canSeeCosts && (
                                       <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                        {ar.cost > 0 ? formatCurrency(ar.cost) : "—"}
+                                        {ar.cost > 0 ? formatCurrency(ar.cost, locale) : "—"}
                                       </span>
                                     )}
                                   </div>
@@ -2509,7 +2667,7 @@ export function ClientHoursView({
                                           <Badge
                                             variant="outline"
                                             className="text-[10px] py-0 px-1.5 font-medium text-primary border-primary/30 bg-primary/5 shrink-0 max-w-44 truncate"
-                                            title={`Empresa: ${(act as { clientName?: string }).clientName}`}
+                                            title={`${isEn ? "Company" : "Empresa"}: ${(act as { clientName?: string }).clientName}`}
                                           >
                                             {(act as { clientName?: string }).clientName}
                                           </Badge>
@@ -2519,7 +2677,7 @@ export function ClientHoursView({
                                           variant={act.billable ? "outline" : "secondary"}
                                           className="text-[9px] py-0 px-1 shrink-0"
                                         >
-                                          {act.billable ? "Faturável" : "Interna"}
+                                          {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
                                         </Badge>
                                       </div>
 
@@ -2534,7 +2692,7 @@ export function ClientHoursView({
                                         )}
                                         {!isSlimView && canSeeCosts && (
                                           <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                            {act.cost > 0 ? formatCurrency(act.cost) : "—"}
+                                            {act.cost > 0 ? formatCurrency(act.cost, locale) : "—"}
                                           </span>
                                         )}
                                       </div>
@@ -2552,11 +2710,11 @@ export function ClientHoursView({
                         {isEmpExpanded && employeeGroupBy === "empresas" && emp.clients.length > 0 && (
                           <div className="mt-2 ml-4 mr-1 border-l-2 border-primary/30 pl-3 grid gap-2.5">
                             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-2 py-0.5 border-b border-border/40">
-                              <span>Por Empresa ({emp.clients.length})</span>
+                              <span>{isEn ? `By Company (${emp.clients.length})` : `Por Empresa (${emp.clients.length})`}</span>
                               <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                                <span className="w-16 text-right">Horas</span>
-                                {!isSlimView && <span className="w-14 text-right">Part. %</span>}
-                                {!isSlimView && canSeeCosts && <span className="w-20 text-right">Custo</span>}
+                                <span className="w-16 text-right">{isEn ? "Hours" : "Horas"}</span>
+                                {!isSlimView && <span className="w-14 text-right">{isEn ? "Share %" : "Part. %"}</span>}
+                                {!isSlimView && canSeeCosts && <span className="w-20 text-right">{isEn ? "Cost" : "Custo"}</span>}
                               </div>
                             </div>
 
@@ -2584,7 +2742,14 @@ export function ClientHoursView({
                                             </span>
                                           </div>
                                           <Badge variant="outline" className="text-[10px] py-0 px-1.5 shrink-0 font-normal">
-                                            {cl.activities.length} {cl.activities.length === 1 ? "atividade" : "atividades"}
+                                            {cl.activities.length}{" "}
+                                            {isEn
+                                              ? cl.activities.length === 1
+                                                ? "activity"
+                                                : "activities"
+                                              : cl.activities.length === 1
+                                                ? "atividade"
+                                                : "atividades"}
                                           </Badge>
                                         </div>
 
@@ -2601,7 +2766,7 @@ export function ClientHoursView({
                                           </div>
                                           {!isSlimView && canSeeCosts && cl.cost > 0 && (
                                             <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                                              {formatCurrency(cl.cost)}
+                                              {formatCurrency(cl.cost, locale)}
                                             </span>
                                           )}
                                         </div>
@@ -2621,8 +2786,12 @@ export function ClientHoursView({
                                           <span className="flex items-center gap-1 font-medium">
                                             <TagIcon className="size-3" />
                                             {isBlockExpanded
-                                              ? "Ocultar atividades"
-                                              : `Ver ${cl.activities.length} ${cl.activities.length === 1 ? "atividade" : "atividades"}`}
+                                              ? isEn
+                                                ? "Hide activities"
+                                                : "Ocultar atividades"
+                                              : isEn
+                                                ? `View ${cl.activities.length} ${cl.activities.length === 1 ? "activity" : "activities"}`
+                                                : `Ver ${cl.activities.length} ${cl.activities.length === 1 ? "atividade" : "atividades"}`}
                                           </span>
                                           {isBlockExpanded ? (
                                             <ChevronDownIcon className="size-3.5 text-primary" />
@@ -2687,7 +2856,14 @@ export function ClientHoursView({
                                       <BriefcaseIcon className="size-3.5 text-primary shrink-0" />
                                       <span className="font-bold text-foreground truncate">{cl.name}</span>
                                       <Badge variant="outline" className="text-[10px] py-0 px-1 font-normal text-muted-foreground shrink-0">
-                                        {cl.activities.length} {cl.activities.length === 1 ? "atividade" : "atividades"}
+                                        {cl.activities.length}{" "}
+                                        {isEn
+                                          ? cl.activities.length === 1
+                                            ? "activity"
+                                            : "activities"
+                                          : cl.activities.length === 1
+                                            ? "atividade"
+                                            : "atividades"}
                                       </Badge>
                                     </div>
 
@@ -2702,7 +2878,7 @@ export function ClientHoursView({
                                       )}
                                       {!isSlimView && canSeeCosts && (
                                         <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                          {cl.cost > 0 ? formatCurrency(cl.cost) : "—"}
+                                          {cl.cost > 0 ? formatCurrency(cl.cost, locale) : "—"}
                                         </span>
                                       )}
                                     </div>
@@ -2727,7 +2903,7 @@ export function ClientHoursView({
                                               variant={act.billable ? "outline" : "secondary"}
                                               className="text-[9px] py-0 px-1 shrink-0"
                                             >
-                                              {act.billable ? "Faturável" : "Interna"}
+                                              {act.billable ? (isEn ? "Billable" : "Faturável") : isEn ? "Internal" : "Interna"}
                                             </Badge>
                                           </div>
 
@@ -2742,7 +2918,7 @@ export function ClientHoursView({
                                             )}
                                             {!isSlimView && canSeeCosts && (
                                               <span className="text-muted-foreground text-[11px] w-20 text-right">
-                                                {act.cost > 0 ? formatCurrency(act.cost) : "—"}
+                                                {act.cost > 0 ? formatCurrency(act.cost, locale) : "—"}
                                               </span>
                                             )}
                                           </div>
@@ -2769,13 +2945,19 @@ export function ClientHoursView({
             <CardHeader className="pb-3">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-center gap-2">
-                  <CardTitle className="text-lg font-semibold">Extrato Completo de Lançamentos</CardTitle>
+                  <CardTitle className="text-lg font-semibold">
+                    {isEn ? "Full Time Entry Statement" : "Extrato Completo de Lançamentos"}
+                  </CardTitle>
                   <InfoTooltip
                     side="right"
                     text={
                       selectedClient.id === ALL_CLIENTS_ID
-                        ? "Lista item a item de todas as horas apontadas na empresa no período."
-                        : `Lista item a item de todas as horas apontadas em ${selectedClient.name} no período.`
+                        ? isEn
+                          ? "Itemized list of all hours logged across the company in the period."
+                          : "Lista item a item de todas as horas apontadas na empresa no período."
+                        : isEn
+                          ? `Itemized list of all hours logged for ${selectedClient.name} in the period.`
+                          : `Lista item a item de todas as horas apontadas em ${selectedClient.name} no período.`
                     }
                   />
                 </div>
@@ -2790,7 +2972,7 @@ export function ClientHoursView({
                       className="h-8 gap-1.5 text-xs"
                     >
                       <RotateCcwIcon className="size-3.5" />
-                      Resetar filtros
+                      {isEn ? "Reset filters" : "Resetar filtros"}
                     </Button>
                   )}
 
@@ -2804,12 +2986,12 @@ export function ClientHoursView({
                     {isExtratoOpen ? (
                       <>
                         <ChevronUpIcon className="size-3.5" />
-                        Esconder extrato
+                        {isEn ? "Hide statement" : "Esconder extrato"}
                       </>
                     ) : (
                       <>
                         <ChevronDownIcon className="size-3.5" />
-                        Ver extrato ({filteredEntries.length})
+                        {isEn ? `View statement (${filteredEntries.length})` : `Ver extrato (${filteredEntries.length})`}
                       </>
                     )}
                   </Button>
@@ -2819,12 +3001,20 @@ export function ClientHoursView({
               {/* Barra de resumo dos filtros */}
               <div className="mt-2 flex flex-wrap items-center justify-between border-t pt-2 text-xs text-muted-foreground">
                 <span>
-                  Mostrando <strong>{filteredEntries.length}</strong> de{" "}
-                  <strong>{selectedClient.entriesCount}</strong> apontamentos
+                  {isEn ? (
+                    <>
+                      Showing <strong>{filteredEntries.length}</strong> of <strong>{selectedClient.entriesCount}</strong> entries
+                    </>
+                  ) : (
+                    <>
+                      Mostrando <strong>{filteredEntries.length}</strong> de <strong>{selectedClient.entriesCount}</strong> apontamentos
+                    </>
+                  )}
                 </span>
                 <span className="tabular-nums">
-                  Total filtrado: <strong className="text-foreground">{formatHours(metrics.hours)}</strong>
-                  {canSeeCosts && metrics.cost > 0 ? ` · ${formatCurrency(metrics.cost)}` : ""}
+                  {isEn ? "Filtered total:" : "Total filtrado:"}{" "}
+                  <strong className="text-foreground">{formatHours(metrics.hours)}</strong>
+                  {canSeeCosts && metrics.cost > 0 ? ` · ${formatCurrency(metrics.cost, locale)}` : ""}
                 </span>
               </div>
             </CardHeader>
@@ -2833,29 +3023,31 @@ export function ClientHoursView({
               <CardContent className="p-0">
               {filteredEntries.length === 0 ? (
                 <div className="py-12 text-center text-sm text-muted-foreground">
-                  Nenhum apontamento corresponde aos filtros aplicados.
+                  {isEn
+                    ? "No time entries match the applied filters."
+                    : "Nenhum apontamento corresponde aos filtros aplicados."}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-24">Data</TableHead>
-                        {selectedClient.id === ALL_CLIENTS_ID && <TableHead>Cliente</TableHead>}
-                        <TableHead>Colaborador</TableHead>
-                        <TableHead>Atividade / Área</TableHead>
-                        <TableHead>Contrato</TableHead>
-                        <TableHead>Faturável</TableHead>
-                        <TableHead className="text-right">Duração</TableHead>
-                        <TableHead>Situação</TableHead>
-                        {canSeeCosts && <TableHead className="text-right">Custo</TableHead>}
+                        <TableHead className="w-24">{isEn ? "Date" : "Data"}</TableHead>
+                        {selectedClient.id === ALL_CLIENTS_ID && <TableHead>{isEn ? "Client" : "Cliente"}</TableHead>}
+                        <TableHead>{isEn ? "Employee" : "Colaborador"}</TableHead>
+                        <TableHead>{isEn ? "Activity / Area" : "Atividade / Área"}</TableHead>
+                        <TableHead>{isEn ? "Contract" : "Contrato"}</TableHead>
+                        <TableHead>{isEn ? "Billable" : "Faturável"}</TableHead>
+                        <TableHead className="text-right">{isEn ? "Duration" : "Duração"}</TableHead>
+                        <TableHead>{isEn ? "Status" : "Situação"}</TableHead>
+                        {canSeeCosts && <TableHead className="text-right">{isEn ? "Cost" : "Custo"}</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredEntries.map((entry) => (
                         <TableRow key={entry.id} className="text-sm">
                           <TableCell className="font-medium whitespace-nowrap text-muted-foreground">
-                            {formatDate(entry.entryDate)}
+                            {formatDate(entry.entryDate, locale)}
                           </TableCell>
                           {selectedClient.id === ALL_CLIENTS_ID && (
                             <TableCell className="font-medium whitespace-nowrap text-foreground text-xs">
@@ -2875,7 +3067,7 @@ export function ClientHoursView({
                             {entry.contractName ? (
                               <span className="font-medium text-foreground">{entry.contractName}</span>
                             ) : (
-                              <span>Avulso / Geral</span>
+                              <span>{isEn ? "Ad-hoc / General" : "Avulso / Geral"}</span>
                             )}
                           </TableCell>
                           <TableCell>
@@ -2883,7 +3075,7 @@ export function ClientHoursView({
                               variant={entry.billable ? "outline" : "secondary"}
                               className="text-[10px] font-normal"
                             >
-                              {entry.billable ? "Sim" : "Não"}
+                              {entry.billable ? (isEn ? "Yes" : "Sim") : isEn ? "No" : "Não"}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">
@@ -2899,7 +3091,7 @@ export function ClientHoursView({
                           </TableCell>
                           {canSeeCosts && (
                             <TableCell className="text-right tabular-nums text-xs">
-                              {entry.costAmount > 0 ? formatCurrency(entry.costAmount) : "—"}
+                              {entry.costAmount > 0 ? formatCurrency(entry.costAmount, locale) : "—"}
                             </TableCell>
                           )}
                         </TableRow>

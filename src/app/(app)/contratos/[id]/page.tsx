@@ -11,9 +11,10 @@ import { ContractProfitability } from "./contract-profitability";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/session";
+import { getServerI18n } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, formatHours, todayISO } from "@/lib/format";
-import { CONTRACT_STATUS_LABELS, PERIODICITY_LABELS, PERIODICITY_MONTHS, monthsBetween } from "@/lib/contracts";
+import { getContractStatusLabels, getPeriodicityLabels, PERIODICITY_MONTHS, monthsBetween } from "@/lib/contracts";
 import type { Tables } from "@/lib/database.types";
 import { ContractForm } from "../contract-form";
 import { ContractScopeCard, ExpensesCard } from "./contract-detail";
@@ -26,12 +27,19 @@ export const metadata = { title: "Contrato | Apontamento" };
 export default async function ContractPage({ params, searchParams }: PageProps<"/contratos/[id]">) {
   const { id } = await params;
   const query = await searchParams;
-  const period = resolvePeriod(todayISO(), {
-    periodo: typeof query.periodo === "string" ? query.periodo : undefined,
-    de: typeof query.de === "string" ? query.de : undefined,
-    ate: typeof query.ate === "string" ? query.ate : undefined,
-  });
-  await requireRole(["admin"]);
+  const [, { locale }] = await Promise.all([requireRole(["admin"]), getServerI18n()]);
+  const isEn = locale === "en-US";
+  const statusLabels = getContractStatusLabels(locale);
+  const periodicityLabels = getPeriodicityLabels(locale);
+  const period = resolvePeriod(
+    todayISO(),
+    {
+      periodo: typeof query.periodo === "string" ? query.periodo : undefined,
+      de: typeof query.de === "string" ? query.de : undefined,
+      ate: typeof query.ate === "string" ? query.ate : undefined,
+    },
+    locale,
+  );
   const supabase = await createClient();
 
   const { data: contract } = await supabase
@@ -91,11 +99,11 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
 
       <PageHeader title={contract.name} description={contract.description ?? undefined}>
         <div className="flex flex-wrap items-center gap-2">
-          <ExportMenu dataset="gastos" label="Gastos" />
-          <ExportMenu dataset="rentabilidade" label="Rentabilidade" />
-          <Badge variant="secondary">{PERIODICITY_LABELS[contract.periodicity]}</Badge>
+          <ExportMenu dataset="gastos" label={isEn ? "Expenses" : "Gastos"} />
+          <ExportMenu dataset="rentabilidade" label={isEn ? "Profitability" : "Rentabilidade"} />
+          <Badge variant="secondary">{periodicityLabels[contract.periodicity]}</Badge>
           <Badge variant={contract.status === "ativo" ? "default" : "secondary"}>
-            {CONTRACT_STATUS_LABELS[contract.status]}
+            {statusLabels[contract.status]}
           </Badge>
           {contract.status !== "encerrado" ? (
             <TerminateContractDialog
@@ -129,39 +137,51 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
         <Card>
           <CardHeader>
             <CardDescription>
-              {contract.periodicity === "projeto" ? "Valor do projeto" : "Valor por período"}
+              {contract.periodicity === "projeto"
+                ? isEn
+                  ? "Project value"
+                  : "Valor do projeto"
+                : isEn
+                  ? "Amount per period"
+                  : "Valor por período"}
             </CardDescription>
-            <CardTitle className="text-2xl">{formatCurrency(Number(contract.amount))}</CardTitle>
+            <CardTitle className="text-2xl">{formatCurrency(Number(contract.amount), locale)}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Receita equivalente / mês</CardDescription>
-            <CardTitle className="text-2xl">{monthlyRevenue !== null ? formatCurrency(monthlyRevenue) : "—"}</CardTitle>
+            <CardDescription>{isEn ? "Equivalent revenue / mo" : "Receita equivalente / mês"}</CardDescription>
+            <CardTitle className="text-2xl">
+              {monthlyRevenue !== null ? formatCurrency(monthlyRevenue, locale) : "—"}
+            </CardTitle>
             {netMonthly !== null && Number(contract.tax_rate) > 0 ? (
               <p className="text-xs text-muted-foreground">
-                Líquida de impostos: {formatCurrency(netMonthly)} ({Number(contract.tax_rate).toLocaleString("pt-BR")}%)
+                {isEn ? "Net of taxes:" : "Líquida de impostos:"} {formatCurrency(netMonthly, locale)} (
+                {Number(contract.tax_rate).toLocaleString(locale)}%)
               </p>
             ) : null}
           </CardHeader>
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Margem desejada</CardDescription>
+            <CardDescription>{isEn ? "Target margin" : "Margem desejada"}</CardDescription>
             <CardTitle className="text-2xl">
-              {Number(contract.desired_margin).toLocaleString("pt-BR")}%
+              {Number(contract.desired_margin).toLocaleString(locale)}%
             </CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Vigência</CardDescription>
+            <CardDescription>{isEn ? "Term" : "Vigência"}</CardDescription>
             <CardTitle className="text-lg">
-              {formatDate(contract.start_date)} — {contract.end_date ? formatDate(contract.end_date) : "sem término"}
+              {formatDate(contract.start_date, locale)} —{" "}
+              {contract.end_date ? formatDate(contract.end_date, locale) : isEn ? "open-ended" : "sem término"}
             </CardTitle>
             {contract.expected_hours ? (
               <p className="text-xs text-muted-foreground">
-                {formatHours(Number(contract.expected_hours))} previstas por período
+                {isEn
+                  ? `${formatHours(Number(contract.expected_hours))} expected per period`
+                  : `${formatHours(Number(contract.expected_hours))} previstas por período`}
               </p>
             ) : null}
           </CardHeader>
@@ -176,7 +196,7 @@ export default async function ContractPage({ params, searchParams }: PageProps<"
 
       <Card>
         <CardHeader>
-          <CardTitle>Dados do contrato</CardTitle>
+          <CardTitle>{isEn ? "Contract details" : "Dados do contrato"}</CardTitle>
         </CardHeader>
         <CardContent>
           <ContractForm clientId={contract.clients.id} contract={contract} today={todayISO()} />

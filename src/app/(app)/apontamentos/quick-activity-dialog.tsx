@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/native-select";
 import { Field, FormAlert } from "@/components/form";
+import { useI18n } from "@/components/i18n-provider";
 import { initialActionState, type ActionState } from "@/lib/actions";
 import { createActivityAction } from "@/app/(app)/cadastros/atividades/actions";
 import type { ActivityOption, AreaOption, ClientAreaOption, ClientOption } from "./page";
@@ -37,6 +38,8 @@ export function QuickActivityDialog({
   onActivityCreated: (activity: ActivityOption) => void;
   disabled?: boolean;
 }) {
+  const { locale, dict } = useI18n();
+  const isEn = locale === "en-US";
   const [open, setOpen] = useState(false);
   const [clientId, setClientId] = useState(initialClientId);
   const [areaId, setAreaId] = useState(initialAreaId);
@@ -111,7 +114,7 @@ export function QuickActivityDialog({
         setState(result);
       }
     } catch {
-      setState({ error: "Ocorreu um erro ao cadastrar a atividade." });
+      setState({ error: isEn ? "An error occurred while creating the activity." : "Ocorreu um erro ao cadastrar a atividade." });
     } finally {
       setSubmitting(false);
     }
@@ -127,33 +130,35 @@ export function QuickActivityDialog({
             size="sm"
             disabled={disabled}
             className="inline-flex items-center gap-1 h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground leading-none cursor-pointer"
-            title="Criar nova atividade"
+            title={isEn ? "Create new activity" : "Criar nova atividade"}
           >
             <PlusIcon className="size-3" />
-            Nova atividade
+            {isEn ? "New activity" : "Nova atividade"}
           </Button>
         }
       />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>Nova atividade</DialogTitle>
+            <DialogTitle>{isEn ? "New activity" : "Nova atividade"}</DialogTitle>
             <DialogDescription>
-              Cadastre uma nova atividade. Ela ficará imediatamente selecionada e disponível para apontamentos.
+              {isEn
+                ? "Create a new activity. It will be selected and available for time entries right away."
+                : "Cadastre uma nova atividade. Ela ficará imediatamente selecionada e disponível para apontamentos."}
             </DialogDescription>
           </DialogHeader>
 
           {state.error ? <FormAlert state={state} /> : null}
 
           <div className="grid gap-3">
-            <Field label="Cliente" htmlFor="quick-client">
+            <Field label={dict.common.client} htmlFor="quick-client">
               <NativeSelect
                 id="quick-client"
                 value={clientId}
                 onChange={(e) => handleClientChange(e.target.value)}
                 disabled={submitting}
               >
-                <option value="">Geral (sem cliente)</option>
+                <option value="">{isEn ? "General (no client)" : "Geral (sem cliente)"}</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -162,7 +167,7 @@ export function QuickActivityDialog({
               </NativeSelect>
             </Field>
 
-            <Field label="Área de atuação" htmlFor="quick-area">
+            <Field label={dict.nav.items.areas} htmlFor="quick-area">
               <NativeSelect
                 id="quick-area"
                 value={areaId}
@@ -171,7 +176,11 @@ export function QuickActivityDialog({
                 disabled={submitting}
               >
                 <option value="" disabled>
-                  {availableAreas.length === 0 ? "Nenhuma área disponível" : "Selecione a área"}
+                  {availableAreas.length === 0
+                    ? isEn
+                      ? "No areas available"
+                      : "Nenhuma área disponível"
+                    : dict.timeEntries.selectArea}
                 </option>
                 {availableAreas.map((area) => (
                   <option key={area.id} value={area.id}>
@@ -181,12 +190,16 @@ export function QuickActivityDialog({
               </NativeSelect>
             </Field>
 
-            <Field label="Nome da atividade" htmlFor="quick-name" errors={state.fieldErrors?.name}>
+            <Field
+              label={isEn ? "Activity name" : "Nome da atividade"}
+              htmlFor="quick-name"
+              errors={state.fieldErrors?.name}
+            >
               <Input
                 id="quick-name"
                 value={activityName}
                 onChange={(e) => setActivityName(e.target.value)}
-                placeholder="Ex.: Elaboração de relatório gerencial"
+                placeholder={isEn ? "e.g., Executive report preparation" : "Ex.: Elaboração de relatório gerencial"}
                 required
                 disabled={submitting}
                 autoFocus
@@ -196,11 +209,11 @@ export function QuickActivityDialog({
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" disabled={submitting} />}>
-              Cancelar
+              {dict.common.cancel}
             </DialogClose>
             <Button type="submit" disabled={submitting || !activityName.trim() || !areaId}>
               {submitting ? <Loader2Icon className="mr-1 size-4 animate-spin" /> : null}
-              Cadastrar atividade
+              {isEn ? "Create activity" : "Cadastrar atividade"}
             </Button>
           </DialogFooter>
         </form>

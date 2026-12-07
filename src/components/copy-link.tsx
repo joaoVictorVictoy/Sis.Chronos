@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Mostra um link de acesso pronto para o admin copiar e enviar por onde quiser. */
 export function CopyLink({ link, hint }: { link: string; hint?: string }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [copiado, setCopiado] = useState(false);
 
   const copiar = async () => {
@@ -31,7 +34,7 @@ export function CopyLink({ link, hint }: { link: string; hint?: string }) {
             void copiar();
           }}
           className="min-w-0 flex-1 rounded border bg-background px-2.5 py-1 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring select-all"
-          title="Clique para selecionar e copiar"
+          title={isEn ? "Click to select and copy" : "Clique para selecionar e copiar"}
         />
         <div className="flex items-center gap-1.5 shrink-0">
           <Button
@@ -42,23 +45,28 @@ export function CopyLink({ link, hint }: { link: string; hint?: string }) {
             className="shrink-0"
           >
             {copiado ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
-            {copiado ? "Copiado" : "Copiar link"}
+            {copiado ? (isEn ? "Copied" : "Copiado") : isEn ? "Copy link" : "Copiar link"}
           </Button>
           <a
             href={link}
             target="_blank"
             rel="noopener noreferrer"
-            title="Abrir link em nova aba"
+            title={isEn ? "Open link in a new tab" : "Abrir link em nova aba"}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0")}
           >
             <ExternalLinkIcon className="size-4" />
-            <span className="sr-only sm:not-sr-only">Abrir</span>
+            <span className="sr-only sm:not-sr-only">{isEn ? "Open" : "Abrir"}</span>
           </a>
         </div>
       </div>
       <p className="text-xs text-muted-foreground whitespace-normal leading-relaxed break-words">
-        {hint ?? "Envie por WhatsApp, Teams ou e-mail. Quem abrir define a senha e já entra na empresa."} O link vale
-        por 1 hora e só pode ser usado uma vez.
+        {hint ??
+          (isEn
+            ? "Send via WhatsApp, Teams, or email. Whoever opens it sets their password and joins the company."
+            : "Envie por WhatsApp, Teams ou e-mail. Quem abrir define a senha e já entra na empresa.")}{" "}
+        {isEn
+          ? "The link is valid for 1 hour and can only be used once."
+          : "O link vale por 1 hora e só pode ser usado uma vez."}
       </p>
     </div>
   );

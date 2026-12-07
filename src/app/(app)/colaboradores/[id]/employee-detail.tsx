@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PencilIcon } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,6 +42,8 @@ export function EmployeeDetailsForm({
   employee: Tables<"employees">;
   defaultMonthlyHours: number;
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(updateEmployeeAction, initialActionState);
 
   return (
@@ -48,19 +51,23 @@ export function EmployeeDetailsForm({
       <input type="hidden" name="id" value={employee.id} />
       <FormAlert state={state} />
       <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-        <Field label="Nome" htmlFor="fullName" errors={state.fieldErrors?.fullName}>
+        <Field label={isEn ? "Name" : "Nome"} htmlFor="fullName" errors={state.fieldErrors?.fullName}>
           <Input id="fullName" name="fullName" defaultValue={employee.full_name} required />
         </Field>
-        <Field label="E-mail" htmlFor="email" errors={state.fieldErrors?.email}>
+        <Field label={isEn ? "Email" : "E-mail"} htmlFor="email" errors={state.fieldErrors?.email}>
           <Input id="email" name="email" type="email" defaultValue={employee.email ?? ""} />
         </Field>
-        <Field label="Cargo" htmlFor="jobTitle" errors={state.fieldErrors?.jobTitle}>
+        <Field label={isEn ? "Job title" : "Cargo"} htmlFor="jobTitle" errors={state.fieldErrors?.jobTitle}>
           <Input id="jobTitle" name="jobTitle" defaultValue={employee.job_title ?? ""} />
         </Field>
         <Field
-          label="Horas disponíveis no mês"
+          label={isEn ? "Available hours per month" : "Horas disponíveis no mês"}
           htmlFor="monthlyHours"
-          hint={`Vazio usa o padrão da empresa (${defaultMonthlyHours.toLocaleString("pt-BR")}h/mês ≈ ${(defaultMonthlyHours / 21).toFixed(1).replace(".", ",")}h/dia).`}
+          hint={
+            isEn
+              ? `Blank uses company default (${defaultMonthlyHours.toLocaleString(locale)}h/mo ≈ ${(defaultMonthlyHours / 21).toFixed(1)}h/day).`
+              : `Vazio usa o padrão da empresa (${defaultMonthlyHours.toLocaleString(locale)}h/mês ≈ ${(defaultMonthlyHours / 21).toFixed(1).replace(".", ",")}h/dia).`
+          }
           errors={state.fieldErrors?.monthlyHours}
         >
           <Input
@@ -73,15 +80,15 @@ export function EmployeeDetailsForm({
       </div>
       <label className="flex items-center gap-2 text-sm">
         <NativeCheckbox name="active" defaultChecked={employee.active} />
-        Colaborador ativo
+        {isEn ? "Active employee" : "Colaborador ativo"}
       </label>
       <div className="flex items-center justify-between gap-2 pt-2 border-t mt-1">
-        <SubmitButton>Salvar dados</SubmitButton>
+        <SubmitButton>{isEn ? "Save details" : "Salvar dados"}</SubmitButton>
         <DeleteEmployeeButton
           employeeId={employee.id}
           employeeName={employee.full_name}
           variant="outline"
-          label="Excluir"
+          label={isEn ? "Delete" : "Excluir"}
           className="text-destructive hover:bg-destructive/10 border-destructive/30 hover:border-destructive/60 text-xs h-8 cursor-pointer"
         />
       </div>
@@ -98,10 +105,16 @@ export function EmployeeAreasForm({
   areas: Pick<Tables<"areas">, "id" | "name" | "active">[];
   selected: string[];
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(setEmployeeAreasAction, initialActionState);
 
   if (!areas.length) {
-    return <EmptyState>Cadastre áreas de atuação para vincular.</EmptyState>;
+    return (
+      <EmptyState>
+        {isEn ? "Register practice areas to link them." : "Cadastre áreas de atuação para vincular."}
+      </EmptyState>
+    );
   }
 
   return (
@@ -115,12 +128,12 @@ export function EmployeeAreasForm({
             <label key={area.id} className="flex items-center gap-2 text-sm">
               <NativeCheckbox name="areaIds" value={area.id} defaultChecked={selected.includes(area.id)} />
               {area.name}
-              {area.active ? "" : " (inativa)"}
+              {area.active ? "" : isEn ? " (inactive)" : " (inativa)"}
             </label>
           ))}
       </div>
       <div>
-        <SubmitButton variant="outline">Salvar áreas</SubmitButton>
+        <SubmitButton variant="outline">{isEn ? "Save areas" : "Salvar áreas"}</SubmitButton>
       </div>
     </form>
   );
@@ -142,6 +155,8 @@ export function NewCostForm({
   defaultMonthlyHours: number;
   today: string;
 }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, setState] = useState<ActionState>(initialActionState);
   const [pending, startTransition] = useTransition();
 
@@ -203,7 +218,7 @@ export function NewCostForm({
       <FormAlert state={state} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        <Field label="Salário mensal" htmlFor="monthlySalary" errors={state.fieldErrors?.monthlySalary}>
+        <Field label={isEn ? "Monthly salary" : "Salário mensal"} htmlFor="monthlySalary" errors={state.fieldErrors?.monthlySalary}>
           <Input
             id="monthlySalary"
             name="monthlySalary"
@@ -214,7 +229,7 @@ export function NewCostForm({
             required
           />
         </Field>
-        <Field label="Encargos (%)" htmlFor="chargesPercent" errors={state.fieldErrors?.chargesPercent}>
+        <Field label={isEn ? "Payroll taxes (%)" : "Encargos (%)"} htmlFor="chargesPercent" errors={state.fieldErrors?.chargesPercent}>
           <Input
             id="chargesPercent"
             name="chargesPercent"
@@ -224,7 +239,7 @@ export function NewCostForm({
             placeholder="0"
           />
         </Field>
-        <Field label="Encargos (R$)" htmlFor="chargesAmount" errors={state.fieldErrors?.chargesAmount}>
+        <Field label={isEn ? "Payroll taxes (R$)" : "Encargos (R$)"} htmlFor="chargesAmount" errors={state.fieldErrors?.chargesAmount}>
           <Input
             id="chargesAmount"
             name="chargesAmount"
@@ -234,7 +249,7 @@ export function NewCostForm({
             placeholder="0,00"
           />
         </Field>
-        <Field label="Benefícios (R$)" htmlFor="benefits" errors={state.fieldErrors?.benefits}>
+        <Field label={isEn ? "Benefits (R$)" : "Benefícios (R$)"} htmlFor="benefits" errors={state.fieldErrors?.benefits}>
           <Input
             id="benefits"
             name="benefits"
@@ -248,9 +263,13 @@ export function NewCostForm({
         {mode === "diaria" ? (
           <>
             <Field
-              label="Horas por dia"
+              label={isEn ? "Hours per day" : "Horas por dia"}
               htmlFor="costDailyHours"
-              hint={`= ${calculatedMonthly.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}h no mês`}
+              hint={
+                isEn
+                  ? `= ${calculatedMonthly.toLocaleString(locale, { maximumFractionDigits: 1 })}h / month`
+                  : `= ${calculatedMonthly.toLocaleString(locale, { maximumFractionDigits: 1 })}h no mês`
+              }
               errors={state.fieldErrors?.monthlyHours}
             >
               <Input
@@ -263,9 +282,9 @@ export function NewCostForm({
               />
             </Field>
             <Field
-              label="Dias úteis/mês"
+              label={isEn ? "Working days/mo" : "Dias úteis/mês"}
               htmlFor="costWorkingDays"
-              hint="Padrão: 21 dias"
+              hint={isEn ? "Default: 21 days" : "Padrão: 21 dias"}
             >
               <Input
                 id="costWorkingDays"
@@ -279,9 +298,13 @@ export function NewCostForm({
           </>
         ) : (
           <Field
-            label="Horas no mês"
+            label={isEn ? "Monthly hours" : "Horas no mês"}
             htmlFor="costMonthlyHours"
-            hint={`≈ ${(parsePtBrNumber(customMonthlyHours) / 21).toFixed(1).replace(".", ",")}h/dia`}
+            hint={
+              isEn
+                ? `≈ ${(parsePtBrNumber(customMonthlyHours) / 21).toFixed(1)}h/day`
+                : `≈ ${(parsePtBrNumber(customMonthlyHours) / 21).toFixed(1).replace(".", ",")}h/dia`
+            }
             errors={state.fieldErrors?.monthlyHours}
           >
             <Input
@@ -295,7 +318,7 @@ export function NewCostForm({
           </Field>
         )}
 
-        <Field label="Vigência a partir de" htmlFor="validFrom" errors={state.fieldErrors?.validFrom}>
+        <Field label={isEn ? "Effective from" : "Vigência a partir de"} htmlFor="validFrom" errors={state.fieldErrors?.validFrom}>
           <Input id="validFrom" name="validFrom" type="date" defaultValue={today} required />
         </Field>
       </div>
@@ -303,27 +326,42 @@ export function NewCostForm({
       {/* Prévia do cálculo em tempo real */}
       <div className="grid gap-3 rounded-md bg-muted/40 p-3 sm:grid-cols-4 sm:items-center text-sm border">
         <div>
-          <span className="text-xs text-muted-foreground block">Custo total mensal</span>
-          <strong className="text-base text-foreground font-semibold">{formatCurrency(totalMonthlyCost)}</strong>
+          <span className="text-xs text-muted-foreground block">
+            {isEn ? "Total monthly cost" : "Custo total mensal"}
+          </span>
+          <strong className="text-base text-foreground font-semibold">{formatCurrency(totalMonthlyCost, locale)}</strong>
         </div>
         <div>
-          <span className="text-xs text-muted-foreground block">Custo por dia</span>
-          <strong className="text-base text-foreground font-semibold">{formatCurrency(dailyCost)}</strong>
+          <span className="text-xs text-muted-foreground block">{isEn ? "Daily cost" : "Custo por dia"}</span>
+          <strong className="text-base text-foreground font-semibold">{formatCurrency(dailyCost, locale)}</strong>
         </div>
         <div>
-          <span className="text-xs text-muted-foreground block">Custo por hora</span>
-          <strong className="text-base text-primary font-semibold">{formatCurrency(hourlyCost)}</strong>
+          <span className="text-xs text-muted-foreground block">{isEn ? "Hourly cost" : "Custo por hora"}</span>
+          <strong className="text-base text-primary font-semibold">{formatCurrency(hourlyCost, locale)}</strong>
         </div>
         <div className="text-xs text-muted-foreground">
           {mode === "diaria" ? (
+            isEn ? (
+              <span>
+                Formula: <strong>{dailyNum.toLocaleString(locale)}h/day</strong> ×{" "}
+                <strong>{daysNum} days</strong> ={" "}
+                <strong>{calculatedMonthly.toLocaleString(locale, { maximumFractionDigits: 1 })}h/mo</strong>
+              </span>
+            ) : (
+              <span>
+                Cálculo: <strong>{dailyNum.toLocaleString(locale)}h/dia</strong> ×{" "}
+                <strong>{daysNum} dias</strong> ={" "}
+                <strong>{calculatedMonthly.toLocaleString(locale, { maximumFractionDigits: 1 })}h/mês</strong>
+              </span>
+            )
+          ) : isEn ? (
             <span>
-              Cálculo: <strong>{dailyNum.toLocaleString("pt-BR")}h/dia</strong> ×{" "}
-              <strong>{daysNum} dias</strong> ={" "}
-              <strong>{calculatedMonthly.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}h/mês</strong>
+              Schedule: <strong>{calculatedMonthly.toLocaleString(locale)}h / month</strong> (≈{" "}
+              <strong>{(calculatedMonthly / 21).toFixed(1)}h/day</strong>)
             </span>
           ) : (
             <span>
-              Jornada: <strong>{calculatedMonthly.toLocaleString("pt-BR")}h no mês</strong> (≈{" "}
+              Jornada: <strong>{calculatedMonthly.toLocaleString(locale)}h no mês</strong> (≈{" "}
               <strong>{(calculatedMonthly / 21).toFixed(1).replace(".", ",")}h/dia</strong>)
             </span>
           )}
@@ -331,15 +369,19 @@ export function NewCostForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pending={pending}>Registrar custo</SubmitButton>
+        <SubmitButton pending={pending}>{isEn ? "Record cost" : "Registrar custo"}</SubmitButton>
         <button
           type="button"
           onClick={() => setMode(mode === "diaria" ? "mensal" : "diaria")}
           className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           {mode === "diaria"
-            ? "Prefere informar total de horas no mês diretamente?"
-            : "Calcular a partir de horas diárias (jornada)?"}
+            ? isEn
+              ? "Prefer entering total monthly hours directly?"
+              : "Prefere informar total de horas no mês diretamente?"
+            : isEn
+              ? "Calculate from daily hours (schedule)?"
+              : "Calcular a partir de horas diárias (jornada)?"}
         </button>
       </div>
     </form>
@@ -380,6 +422,8 @@ function formatCostFields(cost: Tables<"employee_costs">) {
 }
 
 export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const initial = formatCostFields(cost);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ActionState>(initialActionState);
@@ -449,8 +493,8 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Editar vigência"
-            title="Editar vigência"
+            aria-label={isEn ? "Edit cost period" : "Editar vigência"}
+            title={isEn ? "Edit cost period" : "Editar vigência"}
           >
             <PencilIcon className="size-4" />
           </Button>
@@ -460,10 +504,12 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PencilIcon className="size-4 text-primary" />
-            Editar vigência de custo
+            {isEn ? "Edit cost period" : "Editar vigência de custo"}
           </DialogTitle>
           <DialogDescription>
-            Ajuste os valores, a jornada ou o período de vigência desta remuneração.
+            {isEn
+              ? "Adjust compensation amounts, schedule, or effective date range."
+              : "Ajuste os valores, a jornada ou o período de vigência desta remuneração."}
           </DialogDescription>
         </DialogHeader>
 
@@ -479,7 +525,7 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
 
           {/* Vigência */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Vigência a partir de" htmlFor={`edit-validFrom-${cost.id}`} errors={state.fieldErrors?.validFrom}>
+            <Field label={isEn ? "Effective from" : "Vigência a partir de"} htmlFor={`edit-validFrom-${cost.id}`} errors={state.fieldErrors?.validFrom}>
               <Input
                 id={`edit-validFrom-${cost.id}`}
                 name="validFrom"
@@ -490,9 +536,9 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
               />
             </Field>
             <Field
-              label="Vigência até"
+              label={isEn ? "Effective until" : "Vigência até"}
               htmlFor={`edit-validTo-${cost.id}`}
-              hint={cost.valid_to ? undefined : "Em branco = atualmente vigente"}
+              hint={cost.valid_to ? undefined : isEn ? "Blank = currently active" : "Em branco = atualmente vigente"}
               errors={state.fieldErrors?.validTo}
             >
               <Input
@@ -501,14 +547,14 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
                 type="date"
                 value={validTo}
                 onChange={(e) => setValidTo(e.target.value)}
-                placeholder="Vigente"
+                placeholder={isEn ? "Active" : "Vigente"}
               />
             </Field>
           </div>
 
           {/* Valores Financeiros */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Salário mensal (R$)" htmlFor={`edit-salary-${cost.id}`} errors={state.fieldErrors?.monthlySalary}>
+            <Field label={isEn ? "Monthly salary (R$)" : "Salário mensal (R$)"} htmlFor={`edit-salary-${cost.id}`} errors={state.fieldErrors?.monthlySalary}>
               <Input
                 id={`edit-salary-${cost.id}`}
                 name="monthlySalary"
@@ -519,7 +565,7 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
                 required
               />
             </Field>
-            <Field label="Benefícios (R$)" htmlFor={`edit-benefits-${cost.id}`} errors={state.fieldErrors?.benefits}>
+            <Field label={isEn ? "Benefits (R$)" : "Benefícios (R$)"} htmlFor={`edit-benefits-${cost.id}`} errors={state.fieldErrors?.benefits}>
               <Input
                 id={`edit-benefits-${cost.id}`}
                 name="benefits"
@@ -532,7 +578,7 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Encargos (%)" htmlFor={`edit-chargesPercent-${cost.id}`} errors={state.fieldErrors?.chargesPercent}>
+            <Field label={isEn ? "Payroll taxes (%)" : "Encargos (%)"} htmlFor={`edit-chargesPercent-${cost.id}`} errors={state.fieldErrors?.chargesPercent}>
               <Input
                 id={`edit-chargesPercent-${cost.id}`}
                 name="chargesPercent"
@@ -542,7 +588,7 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
                 placeholder="0"
               />
             </Field>
-            <Field label="Encargos (R$)" htmlFor={`edit-chargesAmount-${cost.id}`} errors={state.fieldErrors?.chargesAmount}>
+            <Field label={isEn ? "Payroll taxes (R$)" : "Encargos (R$)"} htmlFor={`edit-chargesAmount-${cost.id}`} errors={state.fieldErrors?.chargesAmount}>
               <Input
                 id={`edit-chargesAmount-${cost.id}`}
                 name="chargesAmount"
@@ -558,9 +604,13 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
           {mode === "diaria" ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Horas por dia"
+                label={isEn ? "Hours per day" : "Horas por dia"}
                 htmlFor={`edit-costDailyHours-${cost.id}`}
-                hint={`= ${calculatedMonthly.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}h no mês`}
+                hint={
+                  isEn
+                    ? `= ${calculatedMonthly.toLocaleString(locale, { maximumFractionDigits: 1 })}h / month`
+                    : `= ${calculatedMonthly.toLocaleString(locale, { maximumFractionDigits: 1 })}h no mês`
+                }
                 errors={state.fieldErrors?.monthlyHours}
               >
                 <Input
@@ -573,9 +623,9 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
                 />
               </Field>
               <Field
-                label="Dias úteis/mês"
+                label={isEn ? "Working days/mo" : "Dias úteis/mês"}
                 htmlFor={`edit-costWorkingDays-${cost.id}`}
-                hint="Padrão: 21 dias"
+                hint={isEn ? "Default: 21 days" : "Padrão: 21 dias"}
               >
                 <Input
                   id={`edit-costWorkingDays-${cost.id}`}
@@ -589,9 +639,13 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
             </div>
           ) : (
             <Field
-              label="Horas no mês"
+              label={isEn ? "Monthly hours" : "Horas no mês"}
               htmlFor={`edit-costMonthlyHours-${cost.id}`}
-              hint={`≈ ${(parsePtBrNumber(customMonthlyHours) / 21).toFixed(1).replace(".", ",")}h/dia`}
+              hint={
+                isEn
+                  ? `≈ ${(parsePtBrNumber(customMonthlyHours) / 21).toFixed(1)}h/day`
+                  : `≈ ${(parsePtBrNumber(customMonthlyHours) / 21).toFixed(1).replace(".", ",")}h/dia`
+              }
               errors={state.fieldErrors?.monthlyHours}
             >
               <Input
@@ -612,32 +666,38 @@ export function EditCostDialog({ cost }: { cost: Tables<"employee_costs"> }) {
               className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline cursor-pointer"
             >
               {mode === "diaria"
-                ? "Prefere informar total de horas no mês diretamente?"
-                : "Calcular a partir de horas diárias (jornada)?"}
+                ? isEn
+                  ? "Prefer entering total monthly hours directly?"
+                  : "Prefere informar total de horas no mês diretamente?"
+                : isEn
+                  ? "Calculate from daily hours (schedule)?"
+                  : "Calcular a partir de horas diárias (jornada)?"}
             </button>
           </div>
 
           {/* Painel de Cálculo em Tempo Real */}
           <div className="grid gap-3 rounded-md bg-muted/40 p-3 sm:grid-cols-3 sm:items-center text-sm border">
             <div>
-              <span className="text-xs text-muted-foreground block">Custo total mensal</span>
-              <strong className="text-base text-foreground font-semibold">{formatCurrency(totalMonthlyCost)}</strong>
+              <span className="text-xs text-muted-foreground block">
+                {isEn ? "Total monthly cost" : "Custo total mensal"}
+              </span>
+              <strong className="text-base text-foreground font-semibold">{formatCurrency(totalMonthlyCost, locale)}</strong>
             </div>
             <div>
-              <span className="text-xs text-muted-foreground block">Custo por dia</span>
-              <strong className="text-base text-foreground font-semibold">{formatCurrency(dailyCost)}</strong>
+              <span className="text-xs text-muted-foreground block">{isEn ? "Daily cost" : "Custo por dia"}</span>
+              <strong className="text-base text-foreground font-semibold">{formatCurrency(dailyCost, locale)}</strong>
             </div>
             <div>
-              <span className="text-xs text-muted-foreground block">Custo por hora</span>
-              <strong className="text-base text-primary font-semibold">{formatCurrency(hourlyCost)}</strong>
+              <span className="text-xs text-muted-foreground block">{isEn ? "Hourly cost" : "Custo por hora"}</span>
+              <strong className="text-base text-primary font-semibold">{formatCurrency(hourlyCost, locale)}</strong>
             </div>
           </div>
 
           <DialogFooter className="mt-2">
             <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
-              Cancelar
+              {isEn ? "Cancel" : "Cancelar"}
             </DialogClose>
-            <SubmitButton pending={pending}>Salvar alterações</SubmitButton>
+            <SubmitButton pending={pending}>{isEn ? "Save changes" : "Salvar alterações"}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -654,42 +714,56 @@ export function CostHistory({
   canDelete?: boolean;
   canEdit?: boolean;
 }) {
-  if (!costs.length) return <EmptyState>Nenhum custo registrado — a rentabilidade não considerará estas horas.</EmptyState>;
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
+  if (!costs.length) {
+    return (
+      <EmptyState>
+        {isEn
+          ? "No cost recorded — profitability will not include these hours."
+          : "Nenhum custo registrado — a rentabilidade não considerará estas horas."}
+      </EmptyState>
+    );
+  }
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Vigência</TableHead>
-          <TableHead>Salário</TableHead>
-          <TableHead>Encargos</TableHead>
-          <TableHead>Benefícios</TableHead>
-          <TableHead>Jornada / Horas</TableHead>
-          <TableHead>Custo hora</TableHead>
-          {canDelete || canEdit ? <TableHead className="w-20 text-right">Ações</TableHead> : null}
+          <TableHead>{isEn ? "Effective period" : "Vigência"}</TableHead>
+          <TableHead>{isEn ? "Salary" : "Salário"}</TableHead>
+          <TableHead>{isEn ? "Payroll taxes" : "Encargos"}</TableHead>
+          <TableHead>{isEn ? "Benefits" : "Benefícios"}</TableHead>
+          <TableHead>{isEn ? "Schedule / Hours" : "Jornada / Horas"}</TableHead>
+          <TableHead>{isEn ? "Hourly cost" : "Custo hora"}</TableHead>
+          {canDelete || canEdit ? <TableHead className="w-20 text-right">{isEn ? "Actions" : "Ações"}</TableHead> : null}
         </TableRow>
       </TableHeader>
       <TableBody>
         {costs.map((cost) => (
           <TableRow key={cost.id}>
             <TableCell>
-              {formatDate(cost.valid_from)} — {cost.valid_to ? formatDate(cost.valid_to) : "vigente"}
+              {formatDate(cost.valid_from, locale)} —{" "}
+              {cost.valid_to ? formatDate(cost.valid_to, locale) : isEn ? "active" : "vigente"}
             </TableCell>
-            <TableCell>{formatCurrency(Number(cost.monthly_salary))}</TableCell>
+            <TableCell>{formatCurrency(Number(cost.monthly_salary), locale)}</TableCell>
             <TableCell>
-              {Number(cost.charges_percent) > 0 ? `${Number(cost.charges_percent).toLocaleString("pt-BR")}%` : null}
+              {Number(cost.charges_percent) > 0 ? `${Number(cost.charges_percent).toLocaleString(locale)}%` : null}
               {Number(cost.charges_percent) > 0 && Number(cost.charges_amount) > 0 ? " + " : null}
-              {Number(cost.charges_amount) > 0 ? formatCurrency(Number(cost.charges_amount)) : null}
+              {Number(cost.charges_amount) > 0 ? formatCurrency(Number(cost.charges_amount), locale) : null}
               {Number(cost.charges_percent) === 0 && Number(cost.charges_amount) === 0 ? "—" : null}
             </TableCell>
-            <TableCell>{formatCurrency(Number(cost.benefits))}</TableCell>
+            <TableCell>{formatCurrency(Number(cost.benefits), locale)}</TableCell>
             <TableCell>
               <span className="font-medium">
-                {(Number(cost.monthly_hours) / 21).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}h/dia
+                {(Number(cost.monthly_hours) / 21).toLocaleString(locale, { maximumFractionDigits: 1 })}
+                {isEn ? "h/day" : "h/dia"}
               </span>
-              <span className="block text-xs text-muted-foreground">{formatHours(Number(cost.monthly_hours))} no mês</span>
+              <span className="block text-xs text-muted-foreground">
+                {formatHours(Number(cost.monthly_hours))} {isEn ? "/ month" : "no mês"}
+              </span>
             </TableCell>
-            <TableCell className="font-medium">{formatCurrency(Number(cost.hourly_cost))}</TableCell>
+            <TableCell className="font-medium">{formatCurrency(Number(cost.hourly_cost), locale)}</TableCell>
             {canDelete || canEdit ? (
               <TableCell className="text-right">
                 <div className="flex items-center justify-end gap-1">
@@ -698,9 +772,13 @@ export function CostHistory({
                     <DeleteButton
                       action={deleteEmployeeCostAction}
                       hiddenFields={{ id: cost.id, employeeId: cost.employee_id }}
-                      title="Excluir vigência de custo"
-                      description={`Tem certeza que deseja excluir esta vigência de custo (iniciada em ${formatDate(cost.valid_from)})?`}
-                      label="Excluir"
+                      title={isEn ? "Delete cost period" : "Excluir vigência de custo"}
+                      description={
+                        isEn
+                          ? `Are you sure you want to delete this cost period (started on ${formatDate(cost.valid_from, locale)})?`
+                          : `Tem certeza que deseja excluir esta vigência de custo (iniciada em ${formatDate(cost.valid_from, locale)})?`
+                      }
+                      label={isEn ? "Delete" : "Excluir"}
                     />
                   ) : null}
                 </div>
@@ -714,6 +792,8 @@ export function CostHistory({
 }
 
 export function GrantAccessForm({ employee }: { employee: Tables<"employees"> }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const [state, formAction] = useActionState(grantAccessAction, initialActionState);
 
   return (
@@ -722,17 +802,17 @@ export function GrantAccessForm({ employee }: { employee: Tables<"employees"> })
       <input type="hidden" name="fullName" value={employee.full_name} />
       <FormAlert state={state} />
       <div className="grid gap-4 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
-        <Field label="E-mail de acesso" htmlFor="accessEmail" errors={state.fieldErrors?.email}>
+        <Field label={isEn ? "Access email" : "E-mail de acesso"} htmlFor="accessEmail" errors={state.fieldErrors?.email}>
           <Input id="accessEmail" name="email" type="email" defaultValue={employee.email ?? ""} required />
         </Field>
-        <Field label="Perfil" htmlFor="accessRole" errors={state.fieldErrors?.role}>
+        <Field label={isEn ? "Role" : "Perfil"} htmlFor="accessRole" errors={state.fieldErrors?.role}>
           <NativeSelect id="accessRole" name="role" defaultValue="colaborador">
-            <option value="colaborador">Colaborador</option>
-            <option value="gestor">Gestor</option>
-            <option value="admin">Administrador</option>
+            <option value="colaborador">{isEn ? "Employee" : "Colaborador"}</option>
+            <option value="gestor">{isEn ? "Manager" : "Gestor"}</option>
+            <option value="admin">{isEn ? "Administrator" : "Administrador"}</option>
           </NativeSelect>
         </Field>
-        <SubmitButton>Enviar convite</SubmitButton>
+        <SubmitButton>{isEn ? "Send invitation" : "Enviar convite"}</SubmitButton>
       </div>
 
       {state.link ? <CopyLink link={state.link} /> : null}

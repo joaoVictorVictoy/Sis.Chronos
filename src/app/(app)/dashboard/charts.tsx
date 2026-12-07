@@ -14,6 +14,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
+import { useI18n } from "@/components/i18n-provider";
 import { formatCurrency, formatHours, formatNumber, formatPercent } from "@/lib/format";
 import type { MonthPoint } from "@/lib/server/metrics.types";
 import type { HealthStatus } from "@/lib/profitability";
@@ -21,8 +22,9 @@ import type { HealthStatus } from "@/lib/profitability";
 const axisStyle = { fontSize: 12, fill: "var(--viz-axis)" };
 const gridStyle = { stroke: "var(--viz-grid)" };
 
-const compactCurrency = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+function compactCurrency(value: number, locale: "pt-BR" | "en-US") {
+  return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
 
 function TooltipBox({ title, rows }: { title: string; rows: { label: string; value: string; color?: string }[] }) {
   return (
@@ -42,12 +44,20 @@ function TooltipBox({ title, rows }: { title: string; rows: { label: string; val
 
 /** Evolução mensal de receita líquida, custo e lucro (todos em R$: um eixo só). */
 export function MonthlyResultChart({ data }: { data: MonthPoint[] }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   return (
     <ResponsiveContainer width="100%" height={260}>
       <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
         <CartesianGrid vertical={false} {...gridStyle} />
         <XAxis dataKey="label" tick={axisStyle} tickLine={false} axisLine={gridStyle} />
-        <YAxis tick={axisStyle} tickLine={false} axisLine={false} tickFormatter={compactCurrency} width={56} />
+        <YAxis
+          tick={axisStyle}
+          tickLine={false}
+          axisLine={false}
+          tickFormatter={(v: number) => compactCurrency(v, locale)}
+          width={56}
+        />
         <Tooltip
           cursor={{ stroke: "var(--viz-grid)" }}
           content={({ active, payload, label }) =>
@@ -56,7 +66,7 @@ export function MonthlyResultChart({ data }: { data: MonthPoint[] }) {
                 title={String(label)}
                 rows={payload.map((item) => ({
                   label: String(item.name),
-                  value: formatCurrency(Number(item.value)),
+                  value: formatCurrency(Number(item.value), locale),
                   color: item.color,
                 }))}
               />
@@ -67,13 +77,27 @@ export function MonthlyResultChart({ data }: { data: MonthPoint[] }) {
         <Line
           type="monotone"
           dataKey="revenue"
-          name="Receita líquida"
+          name={isEn ? "Net revenue" : "Receita líquida"}
           stroke="var(--viz-1)"
           strokeWidth={2}
           dot={false}
         />
-        <Line type="monotone" dataKey="cost" name="Custo total" stroke="var(--viz-2)" strokeWidth={2} dot={false} />
-        <Line type="monotone" dataKey="profit" name="Lucro" stroke="var(--viz-3)" strokeWidth={2} dot={false} />
+        <Line
+          type="monotone"
+          dataKey="cost"
+          name={isEn ? "Total cost" : "Custo total"}
+          stroke="var(--viz-2)"
+          strokeWidth={2}
+          dot={false}
+        />
+        <Line
+          type="monotone"
+          dataKey="profit"
+          name={isEn ? "Profit" : "Lucro"}
+          stroke="var(--viz-3)"
+          strokeWidth={2}
+          dot={false}
+        />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -81,6 +105,8 @@ export function MonthlyResultChart({ data }: { data: MonthPoint[] }) {
 
 /** Evolução da margem real contra a meta (eixo em %). */
 export function MarginEvolutionChart({ data }: { data: MonthPoint[] }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   const points = data.map((d) => ({
     ...d,
     marginPct: d.margin === null ? null : d.margin * 100,
@@ -108,7 +134,7 @@ export function MarginEvolutionChart({ data }: { data: MonthPoint[] }) {
                 title={String(label)}
                 rows={payload.map((item) => ({
                   label: String(item.name),
-                  value: item.value === null ? "—" : formatPercent(Number(item.value) / 100),
+                  value: item.value === null ? "—" : formatPercent(Number(item.value) / 100, locale),
                   color: item.color,
                 }))}
               />
@@ -119,7 +145,7 @@ export function MarginEvolutionChart({ data }: { data: MonthPoint[] }) {
         <Line
           type="monotone"
           dataKey="marginPct"
-          name="Margem real"
+          name={isEn ? "Actual margin" : "Margem real"}
           stroke="var(--viz-1)"
           strokeWidth={2}
           dot={{ r: 3 }}
@@ -128,7 +154,7 @@ export function MarginEvolutionChart({ data }: { data: MonthPoint[] }) {
         <Line
           type="monotone"
           dataKey="targetPct"
-          name="Margem desejada"
+          name={isEn ? "Target margin" : "Margem desejada"}
           stroke="var(--viz-2)"
           strokeWidth={2}
           strokeDasharray="4 4"
@@ -156,6 +182,8 @@ const STATUS_COLOR: Record<HealthStatus, string> = {
 
 /** Matriz receita × margem: onde está o dinheiro e onde está a margem. */
 export function RevenueMarginScatter({ data, targetPct }: { data: ScatterPoint[]; targetPct: number }) {
+  const { locale } = useI18n();
+  const isEn = locale === "en-US";
   return (
     <ResponsiveContainer width="100%" height={300}>
       <ScatterChart margin={{ top: 12, right: 16, bottom: 8, left: 8 }}>
@@ -163,16 +191,16 @@ export function RevenueMarginScatter({ data, targetPct }: { data: ScatterPoint[]
         <XAxis
           type="number"
           dataKey="revenue"
-          name="Receita líquida"
+          name={isEn ? "Net revenue" : "Receita líquida"}
           tick={axisStyle}
           tickLine={false}
           axisLine={gridStyle}
-          tickFormatter={compactCurrency}
+          tickFormatter={(v: number) => compactCurrency(v, locale)}
         />
         <YAxis
           type="number"
           dataKey="marginPct"
-          name="Margem real"
+          name={isEn ? "Actual margin" : "Margem real"}
           tick={axisStyle}
           tickLine={false}
           axisLine={false}
@@ -184,7 +212,7 @@ export function RevenueMarginScatter({ data, targetPct }: { data: ScatterPoint[]
           y={targetPct}
           stroke="var(--viz-axis)"
           strokeDasharray="4 4"
-          label={{ value: "meta", position: "insideTopRight", fill: "var(--viz-axis)", fontSize: 11 }}
+          label={{ value: isEn ? "target" : "meta", position: "insideTopRight", fill: "var(--viz-axis)", fontSize: 11 }}
         />
         <Tooltip
           cursor={{ strokeDasharray: "3 3", stroke: "var(--viz-grid)" }}
@@ -194,9 +222,9 @@ export function RevenueMarginScatter({ data, targetPct }: { data: ScatterPoint[]
               <TooltipBox
                 title={point.name}
                 rows={[
-                  { label: "Receita líquida", value: formatCurrency(point.revenue) },
-                  { label: "Margem real", value: formatPercent(point.marginPct / 100) },
-                  { label: "Meta", value: formatPercent(point.desiredPct / 100) },
+                  { label: isEn ? "Net revenue" : "Receita líquida", value: formatCurrency(point.revenue, locale) },
+                  { label: isEn ? "Actual margin" : "Margem real", value: formatPercent(point.marginPct / 100, locale) },
+                  { label: isEn ? "Target" : "Meta", value: formatPercent(point.desiredPct / 100, locale) },
                 ]}
               />
             ) : null;
@@ -234,14 +262,15 @@ export function BarList({
   items: { id: string; label: string; value: number; hint?: string }[];
   format?: "currency" | "hours" | "percent" | "number";
 }) {
+  const { locale } = useI18n();
   const formatValue = (value: number) =>
     format === "hours"
       ? formatHours(value)
       : format === "percent"
-        ? formatPercent(value)
+        ? formatPercent(value, locale)
         : format === "number"
-          ? formatNumber(value)
-          : formatCurrency(value);
+          ? formatNumber(value, locale)
+          : formatCurrency(value, locale);
   const max = Math.max(...items.map((i) => Math.abs(i.value)), 1);
 
   return (
