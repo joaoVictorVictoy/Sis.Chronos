@@ -221,6 +221,8 @@ export type Database = {
           email: string | null;
           job_title: string | null;
           monthly_hours: number | null;
+          work_days: number[] | null;
+          daily_hours: number | null;
           active: boolean;
           is_active: boolean;
           created_at: string;
@@ -232,6 +234,8 @@ export type Database = {
           email?: string | null;
           job_title?: string | null;
           monthly_hours?: number | null;
+          work_days?: number[] | null;
+          daily_hours?: number | null;
           active?: boolean;
           is_active?: boolean;
         };
@@ -240,6 +244,8 @@ export type Database = {
           email?: string | null;
           job_title?: string | null;
           monthly_hours?: number | null;
+          work_days?: number[] | null;
+          daily_hours?: number | null;
           active?: boolean;
           is_active?: boolean;
         };

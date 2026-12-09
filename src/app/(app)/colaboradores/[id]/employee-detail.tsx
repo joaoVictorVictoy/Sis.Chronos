@@ -24,6 +24,15 @@ import { DeleteButton } from "@/components/delete-button";
 import { Field, FormAlert, SubmitButton } from "@/components/form";
 import { initialActionState, type ActionState } from "@/lib/actions";
 import { formatCurrency, formatDate, formatHours } from "@/lib/format";
+import {
+  WEEKDAY_ORDER,
+  formatUnsignedMinutes,
+  formatWorkDaysShort,
+  normalizeWorkDays,
+  parseDurationToMinutes,
+  resolveDailyTargetHours,
+} from "@/lib/time-bank";
+import { cn } from "@/lib/utils";
 import type { Tables } from "@/lib/database.types";
 import {
   deleteEmployeeCostAction,
@@ -34,6 +43,34 @@ import {
   updateEmployeeCostAction,
 } from "../actions";
 import { DeleteEmployeeButton } from "../delete-employee-button";
+
+const DAY_PILLS_PT: Record<number, string> = {
+  1: "Seg",
+  2: "Ter",
+  3: "Qua",
+  4: "Qui",
+  5: "Sex",
+  6: "Sáb",
+  0: "Dom",
+};
+
+const DAY_PILLS_EN: Record<number, string> = {
+  1: "Mon",
+  2: "Tue",
+  3: "Wed",
+  4: "Thu",
+  5: "Fri",
+  6: "Sat",
+  0: "Sun",
+};
+
+function formatDailyHoursInput(hours: number | null | undefined): string {
+  if (hours === null || hours === undefined || !Number.isFinite(Number(hours)) || Number(hours) <= 0) return "";
+  const totalMinutes = Math.round(Number(hours) * 60);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${h}:${String(m).padStart(2, "0")}`;
+}
 
 export function EmployeeDetailsForm({
   employee,
@@ -46,9 +83,40 @@ export function EmployeeDetailsForm({
   const isEn = locale === "en-US";
   const [state, formAction] = useActionState(updateEmployeeAction, initialActionState);
 
+  const [monthlyHoursStr, setMonthlyHoursStr] = useState<string>(
+    employee.monthly_hours === null ? "" : Number(employee.monthly_hours).toLocaleString("pt-BR"),
+  );
+  const [selectedWorkDays, setSelectedWorkDays] = useState<number[]>(() =>
+    normalizeWorkDays(employee.work_days),
+  );
+  const [dailyHoursStr, setDailyHoursStr] = useState<string>(() =>
+    formatDailyHoursInput(employee.daily_hours),
+  );
+
+  const toggleWorkDay = (day: number) => {
+    setSelectedWorkDays((prev) => {
+      if (prev.includes(day)) {
+        if (prev.length <= 1) return prev; // Mantém ao menos 1 dia selecionado
+        return prev.filter((d) => d !== day);
+      }
+      return normalizeWorkDays([...prev, day]);
+    });
+  };
+
+  const parsedMonthly = parsePtBrNumber(monthlyHoursStr);
+  const effectiveMonthly = parsedMonthly > 0 ? parsedMonthly : defaultMonthlyHours;
+  const parsedDailyMinutes = parseDurationToMinutes(dailyHoursStr);
+  const explicitDailyHours = parsedDailyMinutes ? parsedDailyMinutes / 60 : null;
+  const previewDailyHours = resolveDailyTargetHours(effectiveMonthly, selectedWorkDays, explicitDailyHours);
+  const previewDailyMinutes = Math.round(previewDailyHours * 60);
+  const previewWeeklyMinutes = previewDailyMinutes * selectedWorkDays.length;
+  const autoDailyMinutes = Math.round(resolveDailyTargetHours(effectiveMonthly, selectedWorkDays, null) * 60);
+  const dayLabels = isEn ? DAY_PILLS_EN : DAY_PILLS_PT;
+
   return (
     <form action={formAction} className="grid gap-4">
       <input type="hidden" name="id" value={employee.id} />
+      <input type="hidden" name="workDays" value={selectedWorkDays.join(",")} />
       <FormAlert state={state} />
       <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
         <Field label={isEn ? "Name" : "Nome"} htmlFor="fullName" errors={state.fieldErrors?.fullName}>
@@ -74,10 +142,82 @@ export function EmployeeDetailsForm({
             id="monthlyHours"
             name="monthlyHours"
             inputMode="decimal"
-            defaultValue={employee.monthly_hours === null ? "" : Number(employee.monthly_hours).toLocaleString("pt-BR")}
+            value={monthlyHoursStr}
+            onChange={(e) => setMonthlyHoursStr(e.target.value)}
           />
         </Field>
       </div>
+
+      {/* Escala semanal do Banco de Horas */}
+      <div className="grid gap-3 rounded-lg border bg-muted/20 p-3.5">
+        <div className="grid gap-0.5">
+          <p className="text-sm font-medium text-foreground">
+            {isEn ? "Weekly schedule (Time Bank)" : "Escala semanal (Banco de Horas)"}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {isEn
+              ? "Select the days worked per week. Unchecked days count as 0h expected (hours logged on them count as overtime)."
+              : "Marque os dias trabalhados na semana. Dias desmarcados têm 0h esperadas (horas apontadas neles contam como extra)."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={isEn ? "Work days" : "Dias de trabalho"}>
+          {WEEKDAY_ORDER.map((day) => {
+            const active = selectedWorkDays.includes(day);
+            return (
+              <button
+                key={day}
+                type="button"
+                onClick={() => toggleWorkDay(day)}
+                aria-pressed={active}
+                className={cn(
+                  "h-8 min-w-11 rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground shadow-2xs"
+                    : "border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                {dayLabels[day]}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+          <Field
+            label={isEn ? "Daily target (optional)" : "Meta diária (opcional)"}
+            htmlFor="dailyHours"
+            hint={
+              isEn
+                ? `Blank = automatic (${formatUnsignedMinutes(autoDailyMinutes)}/day). Accepts 7:30 or 7.5.`
+                : `Vazio = automático (${formatUnsignedMinutes(autoDailyMinutes)}/dia). Aceita 7:30 ou 7,5.`
+            }
+            errors={state.fieldErrors?.dailyHours}
+          >
+            <Input
+              id="dailyHours"
+              name="dailyHours"
+              value={dailyHoursStr}
+              onChange={(e) => setDailyHoursStr(e.target.value)}
+              placeholder={formatDailyHoursInput(autoDailyMinutes / 60)}
+            />
+          </Field>
+
+          <div className="rounded-md border bg-background/80 px-3 py-2 text-xs text-muted-foreground tabular-nums">
+            <span className="font-medium text-foreground">
+              {formatWorkDaysShort(selectedWorkDays, locale)}
+            </span>{" "}
+            ({selectedWorkDays.length} {isEn ? "d/wk" : "d/sem"}) ·{" "}
+            <span className="font-medium text-foreground">
+              {formatUnsignedMinutes(previewDailyMinutes)}
+              {isEn ? "/day" : "/dia"}
+            </span>{" "}
+            · {formatUnsignedMinutes(previewWeeklyMinutes)}
+            {isEn ? "/wk" : "/sem"}
+          </div>
+        </div>
+      </div>
+
       <label className="flex items-center gap-2 text-sm">
         <NativeCheckbox name="active" defaultChecked={employee.active} />
         {isEn ? "Active employee" : "Colaborador ativo"}

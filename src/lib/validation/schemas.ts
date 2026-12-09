@@ -169,6 +169,59 @@ export const activitySchema = z.object({
   active: checkboxSchema,
 });
 
+/** Meta diária opcional em horas: aceita "7:30", "7h30", "7,5", "7.5" ou vazio → null. */
+export const optionalDailyHoursSchema = fromForm(
+  z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const lower = v.toLowerCase();
+      const hmMatch = lower.match(/^(\d{1,2})[:h](\d{1,2})$/);
+      if (hmMatch) {
+        const h = Number(hmMatch[1]);
+        const m = Number(hmMatch[2]);
+        if (!Number.isFinite(h) || !Number.isFinite(m) || m >= 60) {
+          ctx.addIssue({ code: "custom", message: "Use o formato 7:30 ou 7,5." });
+          return z.NEVER;
+        }
+        const hours = Number((h + m / 60).toFixed(2));
+        if (hours <= 0 || hours > 24) {
+          ctx.addIssue({ code: "custom", message: "Informe entre 0:15 e 24:00." });
+          return z.NEVER;
+        }
+        return hours;
+      }
+      const normalized = lower.replace(/h$/, "").replace(",", ".");
+      const n = Number(normalized);
+      if (!Number.isFinite(n) || n <= 0 || n > 24) {
+        ctx.addIssue({ code: "custom", message: "Informe entre 0,25 e 24 horas (ex.: 7:30 ou 7,5)." });
+        return z.NEVER;
+      }
+      return Number(n.toFixed(2));
+    }),
+);
+
+/** Lista opcional de dias da semana ("1,2,3,4") → number[] ou null. */
+export const optionalWorkDaysSchema = fromForm(
+  z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const parts = v
+        .split(",")
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+      const unique = [...new Set(parts)];
+      if (unique.length === 0) {
+        ctx.addIssue({ code: "custom", message: "Selecione ao menos um dia da semana." });
+        return z.NEVER;
+      }
+      return unique;
+    }),
+);
+
 export const employeeSchema = z.object({
   fullName: nameSchema,
   email: optionalEmailSchema,
@@ -177,6 +230,8 @@ export const employeeSchema = z.object({
     (v) => v === null || (v > 0 && v <= 744),
     "Informe entre 1 e 744 horas.",
   ),
+  workDays: optionalWorkDaysSchema,
+  dailyHours: optionalDailyHoursSchema,
   active: checkboxSchema,
 });
 

@@ -3,7 +3,9 @@ import {
   buildEmployeeTimeBank,
   buildTeamTimeBank,
   formatSignedMinutes,
+  formatWorkDaysShort,
   parseDurationToMinutes,
+  resolveDailyTargetHours,
   shiftYearMonth,
   type TimeBankAdjustmentRecord,
   type TimeBankEmployeeInput,
@@ -42,6 +44,17 @@ describe("time-bank helpers", () => {
   it("shifts year-month across year boundaries", () => {
     expect(shiftYearMonth("2026-01", -1)).toBe("2025-12");
     expect(shiftYearMonth("2026-12", 1)).toBe("2027-01");
+  });
+
+  it("formats weekday ranges and resolves proportional daily target", () => {
+    expect(formatWorkDaysShort([1, 2, 3, 4, 5], "pt-BR")).toBe("Seg–Sex");
+    expect(formatWorkDaysShort([1, 2, 3, 4], "pt-BR")).toBe("Seg–Qui");
+    expect(formatWorkDaysShort([1, 2, 3, 4], "en-US")).toBe("Mon–Thu");
+    expect(formatWorkDaysShort([1, 3, 5], "pt-BR")).toBe("Seg, Qua, Sex");
+    // 126h/month (6h × 5 days) redistributed to 4 days/week = exactly 7.5h/day
+    expect(resolveDailyTargetHours(126, [1, 2, 3, 4], null)).toBeCloseTo(7.5, 5);
+    // Explicit daily_hours overrides monthly_hours proportion
+    expect(resolveDailyTargetHours(120, [1, 2, 3, 4], 7.5)).toBe(7.5);
   });
 });
 
@@ -220,6 +233,54 @@ describe("buildEmployeeTimeBank", () => {
     expect(res.currentMonth.previousAccumulatedMinutes).toBe(0);
     expect(res.currentMonth.rawBalanceMinutes).toBe(120); // +2h
     expect(res.currentMonth.accumulatedBalanceMinutes).toBe(120);
+  });
+
+  it("supports custom 4-day schedule (Mon–Thu 7h30/day, Friday off & Friday overtime)", () => {
+    const savio: TimeBankEmployeeInput = {
+      id: "emp-savio",
+      full_name: "Sávio",
+      job_title: "Gestor",
+      active: true,
+      monthly_hours: 126,
+      work_days: [1, 2, 3, 4], // Seg–Qui
+      daily_hours: 7.5, // 7h30/dia
+    };
+
+    // 2026-12-01 (Ter), 12-02 (Qua), 12-03 (Qui) = 3 scheduled workdays; 12-04 (Sex) = day off
+    // 12-07 (Seg) = atestado (excused -> 7h30), 12-08 (Ter), 12-09 (Qua) = 2 scheduled workdays
+    // Total scheduled working days up to 2026-12-09 excluding atestado on 12-07 = 5 days × 450min = 2250min (37h30)
+    // Plus Sávio worked 2h (120min) on Friday 12-04 -> 100% overtime credit!
+    const entries: TimeBankEntryInput[] = [
+      { employee_id: "emp-savio", entry_date: "2026-12-01", minutes: 450, status: "aprovado" }, // Ter 7h30
+      { employee_id: "emp-savio", entry_date: "2026-12-02", minutes: 450, status: "aprovado" }, // Qua 7h30
+      { employee_id: "emp-savio", entry_date: "2026-12-03", minutes: 450, status: "aprovado" }, // Qui 7h30
+      { employee_id: "emp-savio", entry_date: "2026-12-04", minutes: 120, status: "aprovado" }, // Sex 2h extra!
+      { employee_id: "emp-savio", entry_date: "2026-12-08", minutes: 450, status: "aprovado" }, // Ter 7h30
+      { employee_id: "emp-savio", entry_date: "2026-12-09", minutes: 450, status: "aprovado" }, // Qua 7h30
+    ];
+    const leaves: TimeBankLeaveInput[] = [
+      { employee_id: "emp-savio", start_date: "2026-12-07", end_date: "2026-12-07", type: "atestado" }, // Seg (excused)
+      { employee_id: "emp-savio", start_date: "2026-12-04", end_date: "2026-12-04", type: "folga" }, // Sex (already off, ignored)
+    ];
+
+    const res = buildEmployeeTimeBank({
+      employee: savio,
+      tenantDefaultMonthlyHours: 168,
+      entries,
+      leaves,
+      adjustments: [],
+      selectedMonth: "2026-12",
+      today: "2026-12-09",
+    });
+
+    expect(res.hasCustomSchedule).toBe(true);
+    expect(res.workDays).toEqual([1, 2, 3, 4]);
+    expect(res.dailyTargetHours).toBe(7.5);
+    expect(res.currentMonth.excusedLeaveDays).toBe(1); // only Monday 12-07 counted
+    expect(res.currentMonth.workingBusinessDays).toBe(5); // 12-01, 02, 03, 08, 09
+    expect(res.currentMonth.expectedMinutes).toBe(2250); // 5 × 7h30 = 37h30
+    expect(res.currentMonth.workedMinutes).toBe(2370); // 37h30 + 2h Friday
+    expect(res.currentMonth.rawBalanceMinutes).toBe(120); // exact +2h00 overtime!
   });
 });
 

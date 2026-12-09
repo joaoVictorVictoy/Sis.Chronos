@@ -10,6 +10,7 @@ import { translateError } from "@/lib/auth/errors";
 import { createAccessLink } from "@/lib/server/access-link";
 import { getOrigin } from "@/lib/server/origin";
 import { parseForm, type ActionState } from "@/lib/actions";
+import { isCustomWorkDays, normalizeWorkDays } from "@/lib/time-bank";
 import { employeeCostSchema, employeeSchema, roleSchema, updateEmployeeCostSchema } from "@/lib/validation/schemas";
 
 export async function createEmployeeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -81,19 +82,53 @@ export async function updateEmployeeAction(_prev: ActionState, formData: FormDat
     }
   }
 
-  const { data: employee, error } = await supabase
+  const normalizedWorkDays = parsed.data.workDays ? normalizeWorkDays(parsed.data.workDays) : null;
+  const workDaysToSave =
+    normalizedWorkDays && isCustomWorkDays(normalizedWorkDays) ? normalizedWorkDays : null;
+  const dailyHoursToSave = parsed.data.dailyHours ?? null;
+
+  const baseUpdate = {
+    full_name: parsed.data.fullName,
+    email: parsed.data.email,
+    job_title: parsed.data.jobTitle,
+    monthly_hours: parsed.data.monthlyHours,
+    active: parsed.data.active,
+    is_active: parsed.data.active,
+  };
+
+  let { data: employee, error } = await supabase
     .from("employees")
     .update({
-      full_name: parsed.data.fullName,
-      email: parsed.data.email,
-      job_title: parsed.data.jobTitle,
-      monthly_hours: parsed.data.monthlyHours,
-      active: parsed.data.active,
-      is_active: parsed.data.active,
+      ...baseUpdate,
+      work_days: workDaysToSave,
+      daily_hours: dailyHoursToSave,
     })
     .eq("id", parsed.data.id)
     .select("profile_id")
     .single();
+
+  if (
+    error &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      error.message?.toLowerCase().includes("work_days") ||
+      error.message?.toLowerCase().includes("daily_hours"))
+  ) {
+    if (workDaysToSave !== null || dailyHoursToSave !== null) {
+      return {
+        error:
+          "As colunas de escala semanal ainda não foram criadas no banco de dados. Execute a migração 20260917000028_employee_work_schedule.sql no Supabase.",
+      };
+    }
+    const retry = await supabase
+      .from("employees")
+      .update(baseUpdate)
+      .eq("id", parsed.data.id)
+      .select("profile_id")
+      .single();
+    employee = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     if (error.code === "23505") return { error: "Já existe um colaborador com esse e-mail." };
@@ -123,6 +158,7 @@ export async function updateEmployeeAction(_prev: ActionState, formData: FormDat
   revalidatePath("/inicio");
   revalidatePath("/minhas-analises");
   revalidatePath("/apontamentos");
+  revalidatePath("/banco-de-horas");
   return { success: "Dados salvos." };
 }
 

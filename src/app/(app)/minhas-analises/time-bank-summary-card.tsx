@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   formatSignedMinutes,
   formatUnsignedMinutes,
+  formatWorkDaysShort,
   formatYearMonthLabel,
   formatYearMonthShort,
   getAdjustmentKindLabel,
@@ -56,8 +57,8 @@ export function TimeBankSummaryCard({ summary }: { summary: EmployeeTimeBankSumm
           </div>
           <CardDescription>
             {isEn
-              ? `Daily schedule: ${formatUnsignedMinutes(Math.round(summary.dailyTargetHours * 60))}/day (${summary.effectiveMonthlyHours}h/mo)`
-              : `Jornada diária: ${formatUnsignedMinutes(Math.round(summary.dailyTargetHours * 60))}/dia (${summary.effectiveMonthlyHours}h/mês)`}
+              ? `Daily schedule: ${formatUnsignedMinutes(Math.round(summary.dailyTargetHours * 60))}/day${summary.hasCustomSchedule ? ` · ${formatWorkDaysShort(summary.workDays, locale)}` : ""} (${summary.effectiveMonthlyHours}h/mo)`
+              : `Jornada diária: ${formatUnsignedMinutes(Math.round(summary.dailyTargetHours * 60))}/dia${summary.hasCustomSchedule ? ` · ${formatWorkDaysShort(summary.workDays, locale)}` : ""} (${summary.effectiveMonthlyHours}h/mês)`}
           </CardDescription>
         </div>
 

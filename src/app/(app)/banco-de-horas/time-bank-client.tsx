@@ -47,6 +47,7 @@ import {
   TIME_BANK_MIN_START_MONTH,
   formatSignedMinutes,
   formatUnsignedMinutes,
+  formatWorkDaysShort,
   formatYearMonthLabel,
   formatYearMonthShort,
   getAdjustmentKindLabel,
@@ -643,6 +644,9 @@ export function TimeBankClient({
                               {emp.jobTitle ? `${emp.jobTitle} · ` : ""}
                               {formatUnsignedMinutes(Math.round(emp.dailyTargetHours * 60))}
                               {isEn ? "/day" : "/dia"}
+                              {emp.hasCustomSchedule
+                                ? ` · ${formatWorkDaysShort(emp.workDays, locale)}`
+                                : ""}
                             </p>
                           </TableCell>
                           <TableCell className="text-right tabular-nums">

@@ -1,7 +1,13 @@
-import { addDays, businessDaysBetween, endOfMonth } from "@/lib/time";
+import { addDays, endOfMonth } from "@/lib/time";
 import type { Locale } from "@/lib/i18n/config";
 
 export type TimeBankAdjustmentKind = "ajuste" | "compensacao" | "quitacao" | "saldo_inicial";
+
+/** Dias úteis padrão (Seg=1 .. Sex=5), compatível com Date.getUTCDay(). */
+export const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5] as const;
+
+/** Ordem de exibição na semana (Seg a Dom). */
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export type TimeBankEmployeeInput = {
   id: string;
@@ -9,6 +15,8 @@ export type TimeBankEmployeeInput = {
   job_title: string | null;
   active: boolean;
   monthly_hours: number | null;
+  work_days?: number[] | null;
+  daily_hours?: number | null;
 };
 
 export type TimeBankEntryInput = {
@@ -64,6 +72,8 @@ export type EmployeeTimeBankSummary = {
   active: boolean;
   effectiveMonthlyHours: number;
   dailyTargetHours: number;
+  workDays: number[];
+  hasCustomSchedule: boolean;
   selectedMonth: string; // YYYY-MM
   currentMonth: MonthlyTimeBankRow;
   history: MonthlyTimeBankRow[]; // ascending by month up to selectedMonth
@@ -96,6 +106,80 @@ export const TIME_BANK_MIN_START_MONTH = "2026-10";
 
 /** Tipos de ausência que abonam a jornada esperada do dia útil. */
 const EXCUSED_LEAVE_TYPES = new Set(["ferias", "recesso", "atestado", "folga", "outro"]);
+
+/** Normaliza dias de trabalho (0=Dom..6=Sáb) ordenados de Seg a Dom. Vazio/nulo → Seg–Sex. */
+export function normalizeWorkDays(days?: readonly number[] | null): number[] {
+  if (!days || days.length === 0) return [...DEFAULT_WORK_DAYS];
+  const valid = new Set<number>();
+  for (const d of days) {
+    const n = Number(d);
+    if (Number.isInteger(n) && n >= 0 && n <= 6) valid.add(n);
+  }
+  if (valid.size === 0) return [...DEFAULT_WORK_DAYS];
+  return WEEKDAY_ORDER.filter((d) => valid.has(d));
+}
+
+/** Retorna true quando a escala difere do padrão Seg–Sex. */
+export function isCustomWorkDays(days: readonly number[]): boolean {
+  const normalized = normalizeWorkDays(days);
+  if (normalized.length !== DEFAULT_WORK_DAYS.length) return true;
+  return normalized.some((d, idx) => d !== DEFAULT_WORK_DAYS[idx]);
+}
+
+/**
+ * Resolve a meta diária esperada (em horas) para cada dia da escala do colaborador:
+ * - Se `customDailyHours` (> 0) for informado, usa diretamente (ex.: 7.5 = 7h30/dia).
+ * - Caso contrário, redistribui proporcionalmente a carga semanal padrão:
+ *   `(effectiveMonthlyHours / 21) * (5 / workDays.length)`.
+ *   Ex.: 126h/mês em 4 dias (Seg–Qui) → (126/21) * (5/4) = 7,5h/dia (7h30).
+ */
+export function resolveDailyTargetHours(
+  effectiveMonthlyHours: number,
+  workDays: readonly number[],
+  customDailyHours?: number | null,
+): number {
+  const explicit = customDailyHours !== null && customDailyHours !== undefined ? Number(customDailyHours) : NaN;
+  if (Number.isFinite(explicit) && explicit > 0 && explicit <= 24) {
+    return explicit;
+  }
+  const normalized = normalizeWorkDays(workDays);
+  return (effectiveMonthlyHours / 21) * (5 / normalized.length);
+}
+
+const WEEKDAY_SHORT_PT: Record<number, string> = {
+  1: "Seg",
+  2: "Ter",
+  3: "Qua",
+  4: "Qui",
+  5: "Sex",
+  6: "Sáb",
+  0: "Dom",
+};
+
+const WEEKDAY_SHORT_EN: Record<number, string> = {
+  1: "Mon",
+  2: "Tue",
+  3: "Wed",
+  4: "Thu",
+  5: "Fri",
+  6: "Sat",
+  0: "Sun",
+};
+
+/** Formata a escala de forma compacta: "Seg–Sex", "Seg–Qui", "Seg, Ter, Qui". */
+export function formatWorkDaysShort(days: readonly number[], locale: Locale = "pt-BR"): string {
+  const normalized = normalizeWorkDays(days);
+  const labels = locale === "en-US" ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_PT;
+  if (normalized.length === 1) return labels[normalized[0]];
+
+  // Verifica se é uma faixa contígua na ordem Seg..Dom
+  const indices = normalized.map((d) => WEEKDAY_ORDER.indexOf(d as (typeof WEEKDAY_ORDER)[number]));
+  const isContiguous = indices.every((idx, i) => i === 0 || idx === indices[i - 1] + 1);
+  if (isContiguous && normalized.length >= 3) {
+    return `${labels[normalized[0]]}–${labels[normalized[normalized.length - 1]]}`;
+  }
+  return normalized.map((d) => labels[d]).join(", ");
+}
 
 export function isValidYearMonth(value: string | undefined | null): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -256,7 +340,14 @@ export function buildEmployeeTimeBank({
   minStartMonth?: string;
 }): EmployeeTimeBankSummary {
   const effectiveMonthlyHours = Number(employee.monthly_hours ?? tenantDefaultMonthlyHours) || 168;
-  const dailyTargetHours = effectiveMonthlyHours / 21;
+  const activeWorkDays = normalizeWorkDays(employee.work_days);
+  const workDaySet = new Set(activeWorkDays);
+  const customDailyHours =
+    employee.daily_hours !== null && employee.daily_hours !== undefined && Number(employee.daily_hours) > 0
+      ? Number(employee.daily_hours)
+      : null;
+  const dailyTargetHours = resolveDailyTargetHours(effectiveMonthlyHours, activeWorkDays, customDailyHours);
+  const hasCustomSchedule = isCustomWorkDays(activeWorkDays) || customDailyHours !== null;
   const todayMonth = today.slice(0, 7);
   const clampedSelectedMonth = selectedMonth < minStartMonth ? minStartMonth : selectedMonth;
 
@@ -334,7 +425,7 @@ export function buildEmployeeTimeBank({
     adjustmentsByMonth.set(ym, arr);
   }
 
-  const isBusinessDay = (iso: string) => businessDaysBetween(iso, iso) === 1;
+  const isScheduledWorkDay = (iso: string) => workDaySet.has(new Date(`${iso}T12:00:00Z`).getUTCDay());
   const months = listYearMonthsBetween(startMonth, clampedSelectedMonth);
 
   const history: MonthlyTimeBankRow[] = [];
@@ -353,7 +444,7 @@ export function buildEmployeeTimeBank({
     let unexcusedAbsenceDays = 0;
 
     for (let day = monthStart; day <= monthEnd; day = addDays(day, 1)) {
-      if (!isBusinessDay(day)) continue;
+      if (!isScheduledWorkDay(day)) continue;
       const isExcused = excusedDates.has(day);
       const isUnexcused = !isExcused && unexcusedDates.has(day);
       if (isExcused) {
@@ -411,6 +502,8 @@ export function buildEmployeeTimeBank({
     active: employee.active,
     effectiveMonthlyHours,
     dailyTargetHours,
+    workDays: activeWorkDays,
+    hasCustomSchedule,
     selectedMonth: clampedSelectedMonth,
     currentMonth,
     history,

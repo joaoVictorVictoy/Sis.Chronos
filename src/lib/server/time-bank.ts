@@ -126,6 +126,79 @@ async function fetchAdjustmentsSafely(
   }
 }
 
+function isMissingScheduleColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const msg = error.message?.toLowerCase() ?? "";
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    msg.includes("work_days") ||
+    msg.includes("daily_hours")
+  );
+}
+
+/** Busca colaboradores com escala semanal (com fallback seguro caso a migração ainda não tenha sido aplicada). */
+async function fetchEmployeesForTimeBank(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<TimeBankEmployeeInput[]> {
+  const { data, error } = await supabase
+    .from("employees")
+    .select("id, full_name, job_title, active, monthly_hours, work_days, daily_hours")
+    .order("full_name");
+
+  if (!error && data) {
+    return data.map((e) => ({
+      id: e.id,
+      full_name: e.full_name,
+      job_title: e.job_title,
+      active: e.active,
+      monthly_hours: e.monthly_hours === null ? null : Number(e.monthly_hours),
+      work_days: Array.isArray(e.work_days) ? e.work_days.map(Number) : null,
+      daily_hours: e.daily_hours === null || e.daily_hours === undefined ? null : Number(e.daily_hours),
+    }));
+  }
+
+  if (isMissingScheduleColumnError(error)) {
+    const { data: fallback } = await supabase
+      .from("employees")
+      .select("id, full_name, job_title, active, monthly_hours")
+      .order("full_name");
+
+    return (fallback ?? []).map((e) => ({
+      id: e.id,
+      full_name: e.full_name,
+      job_title: e.job_title,
+      active: e.active,
+      monthly_hours: e.monthly_hours === null ? null : Number(e.monthly_hours),
+      work_days: null,
+      daily_hours: null,
+    }));
+  }
+
+  return [];
+}
+
+/** Busca escala semanal de um único colaborador (com fallback seguro). */
+async function fetchSingleEmployeeSchedule(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  employeeId: string,
+): Promise<{ work_days: number[] | null; daily_hours: number | null }> {
+  const { data, error } = await supabase
+    .from("employees")
+    .select("work_days, daily_hours")
+    .eq("id", employeeId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return { work_days: null, daily_hours: null };
+  }
+
+  return {
+    work_days: Array.isArray(data.work_days) ? data.work_days.map(Number) : null,
+    daily_hours: data.daily_hours === null || data.daily_hours === undefined ? null : Number(data.daily_hours),
+  };
+}
+
 export async function getTeamTimeBankReport(requestedMonth?: string): Promise<TeamTimeBankReport> {
   const { tenant } = await requireRole(["admin", "gestor"]);
   const today = todayISO();
@@ -136,11 +209,8 @@ export async function getTeamTimeBankReport(requestedMonth?: string): Promise<Te
 
   const supabase = await createClient();
 
-  const [{ data: employeesData }, entries, { data: leavesData }, { adjustments, tableReady }] = await Promise.all([
-    supabase
-      .from("employees")
-      .select("id, full_name, job_title, active, monthly_hours")
-      .order("full_name"),
+  const [employees, entries, { data: leavesData }, { adjustments, tableReady }] = await Promise.all([
+    fetchEmployeesForTimeBank(supabase),
     fetchAllEntriesUpTo(supabase, cutoffDate),
     supabase
       .from("employee_leaves")
@@ -149,14 +219,6 @@ export async function getTeamTimeBankReport(requestedMonth?: string): Promise<Te
       .gte("end_date", MIN_START_DATE),
     fetchAdjustmentsSafely(supabase, cutoffMonthFirstDay),
   ]);
-
-  const employees: TimeBankEmployeeInput[] = (employeesData ?? []).map((e) => ({
-    id: e.id,
-    full_name: e.full_name,
-    job_title: e.job_title,
-    active: e.active,
-    monthly_hours: e.monthly_hours === null ? null : Number(e.monthly_hours),
-  }));
 
   const leaves: TimeBankLeaveInput[] = (leavesData ?? []).map((l) => ({
     employee_id: l.employee_id,
@@ -191,7 +253,7 @@ export async function getMyTimeBankSummary(
 
   const supabase = await createClient();
 
-  const [entries, { data: leavesData }, { adjustments, tableReady }] = await Promise.all([
+  const [entries, { data: leavesData }, { adjustments, tableReady }, schedule] = await Promise.all([
     fetchAllEntriesUpTo(supabase, cutoffDate, employeeId),
     supabase
       .from("employee_leaves")
@@ -200,6 +262,7 @@ export async function getMyTimeBankSummary(
       .lte("start_date", cutoffDate)
       .gte("end_date", MIN_START_DATE),
     fetchAdjustmentsSafely(supabase, cutoffMonthFirstDay, employeeId),
+    fetchSingleEmployeeSchedule(supabase, employeeId),
   ]);
 
   const leaves: TimeBankLeaveInput[] = (leavesData ?? []).map((l) => ({
@@ -216,6 +279,8 @@ export async function getMyTimeBankSummary(
       job_title: null,
       active: true,
       monthly_hours: employeeMonthlyHours,
+      work_days: schedule.work_days,
+      daily_hours: schedule.daily_hours,
     },
     tenantDefaultMonthlyHours: Number(tenant.monthly_hours) || 168,
     entries,
