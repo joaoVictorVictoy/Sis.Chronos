@@ -91,6 +91,9 @@ export type TeamTimeBankReport = {
   adjustmentsTableReady: boolean;
 };
 
+/** Mês inicial padrão da apuração do Banco de Horas (ignora meses anteriores). */
+export const TIME_BANK_MIN_START_MONTH = "2026-10";
+
 /** Tipos de ausência que abonam a jornada esperada do dia útil. */
 const EXCUSED_LEAVE_TYPES = new Set(["ferias", "recesso", "atestado", "folga", "outro"]);
 
@@ -241,6 +244,7 @@ export function buildEmployeeTimeBank({
   adjustments,
   selectedMonth,
   today,
+  minStartMonth = TIME_BANK_MIN_START_MONTH,
 }: {
   employee: TimeBankEmployeeInput;
   tenantDefaultMonthlyHours: number;
@@ -249,23 +253,29 @@ export function buildEmployeeTimeBank({
   adjustments: TimeBankAdjustmentRecord[];
   selectedMonth: string;
   today: string;
+  minStartMonth?: string;
 }): EmployeeTimeBankSummary {
   const effectiveMonthlyHours = Number(employee.monthly_hours ?? tenantDefaultMonthlyHours) || 168;
   const dailyTargetHours = effectiveMonthlyHours / 21;
   const todayMonth = today.slice(0, 7);
+  const clampedSelectedMonth = selectedMonth < minStartMonth ? minStartMonth : selectedMonth;
 
-  const validEntries = entries.filter(
-    (e) => e.employee_id === employee.id && e.status !== "rejeitado" && e.entry_date.slice(0, 7) <= selectedMonth,
-  );
+  const validEntries = entries.filter((e) => {
+    const ym = e.entry_date.slice(0, 7);
+    return e.employee_id === employee.id && e.status !== "rejeitado" && ym >= minStartMonth && ym <= clampedSelectedMonth;
+  });
   const empLeaves = leaves.filter((l) => l.employee_id === employee.id);
   const empAdjustments = adjustments
-    .filter((a) => a.employee_id === employee.id && a.reference_month.slice(0, 7) <= selectedMonth)
+    .filter((a) => {
+      const ym = a.reference_month.slice(0, 7);
+      return a.employee_id === employee.id && ym >= minStartMonth && ym <= clampedSelectedMonth;
+    })
     .sort((a, b) => a.reference_month.localeCompare(b.reference_month) || a.created_at.localeCompare(b.created_at));
 
-  // Determina o mês inicial de acumulação
-  // Se houver um "saldo_inicial", usa o mês do saldo_inicial mais recente (<= selectedMonth) como ponto de partida
+  // Determina o mês inicial de acumulação (nunca anterior a minStartMonth)
+  // Se houver um "saldo_inicial", usa o mês do saldo_inicial mais recente (<= clampedSelectedMonth) como ponto de partida
   const openingAdjustments = empAdjustments.filter((a) => a.kind === "saldo_inicial");
-  let startMonth = selectedMonth;
+  let startMonth = clampedSelectedMonth;
 
   if (openingAdjustments.length > 0) {
     startMonth = openingAdjustments[openingAdjustments.length - 1].reference_month.slice(0, 7);
@@ -279,9 +289,12 @@ export function buildEmployeeTimeBank({
       const m = a.reference_month.slice(0, 7);
       if (!earliest || m < earliest) earliest = m;
     }
-    if (earliest && earliest < selectedMonth) {
+    if (earliest && earliest < clampedSelectedMonth) {
       startMonth = earliest;
     }
+  }
+  if (startMonth < minStartMonth) {
+    startMonth = minStartMonth;
   }
 
   // Expande conjuntos de datas abonadas vs faltas
@@ -322,7 +335,7 @@ export function buildEmployeeTimeBank({
   }
 
   const isBusinessDay = (iso: string) => businessDaysBetween(iso, iso) === 1;
-  const months = listYearMonthsBetween(startMonth, selectedMonth);
+  const months = listYearMonthsBetween(startMonth, clampedSelectedMonth);
 
   const history: MonthlyTimeBankRow[] = [];
   let runningAccumulated = 0;
@@ -398,7 +411,7 @@ export function buildEmployeeTimeBank({
     active: employee.active,
     effectiveMonthlyHours,
     dailyTargetHours,
-    selectedMonth,
+    selectedMonth: clampedSelectedMonth,
     currentMonth,
     history,
     allAdjustments: [...empAdjustments].reverse(),
@@ -414,6 +427,7 @@ export function buildTeamTimeBank({
   selectedMonth,
   today,
   adjustmentsTableReady = true,
+  minStartMonth = TIME_BANK_MIN_START_MONTH,
 }: {
   employees: TimeBankEmployeeInput[];
   tenantDefaultMonthlyHours: number;
@@ -423,7 +437,9 @@ export function buildTeamTimeBank({
   selectedMonth: string;
   today: string;
   adjustmentsTableReady?: boolean;
+  minStartMonth?: string;
 }): TeamTimeBankReport {
+  const clampedSelectedMonth = selectedMonth < minStartMonth ? minStartMonth : selectedMonth;
   const summaries = employees
     .map((employee) =>
       buildEmployeeTimeBank({
@@ -432,8 +448,9 @@ export function buildTeamTimeBank({
         entries,
         leaves,
         adjustments,
-        selectedMonth,
+        selectedMonth: clampedSelectedMonth,
         today,
+        minStartMonth,
       }),
     )
     .sort((a, b) => {
@@ -471,7 +488,7 @@ export function buildTeamTimeBank({
   }
 
   return {
-    selectedMonth,
+    selectedMonth: clampedSelectedMonth,
     today,
     employees: summaries,
     totals: {

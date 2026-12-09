@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { isValidYearMonth, parseDurationToMinutes, type TimeBankAdjustmentKind } from "@/lib/time-bank";
+import {
+  isValidYearMonth,
+  parseDurationToMinutes,
+  TIME_BANK_MIN_START_MONTH,
+  type TimeBankAdjustmentKind,
+} from "@/lib/time-bank";
 
 const ALLOWED_KINDS = new Set<TimeBankAdjustmentKind>(["ajuste", "compensacao", "quitacao", "saldo_inicial"]);
 
@@ -27,6 +32,9 @@ export async function createTimeBankAdjustmentAction(input: {
   }
   if (!isValidYearMonth(input.referenceMonth)) {
     return { error: "Mês de referência inválido." };
+  }
+  if (input.referenceMonth < TIME_BANK_MIN_START_MONTH) {
+    return { error: "O banco de horas contabiliza a partir de Outubro/2026." };
   }
   if (!ALLOWED_KINDS.has(input.kind)) {
     return { error: "Tipo de ajuste inválido." };

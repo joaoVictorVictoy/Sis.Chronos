@@ -3,9 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import { requireContext, requireRole } from "@/lib/auth/session";
 import { todayISO } from "@/lib/format";
 import {
+  TIME_BANK_MIN_START_MONTH,
   buildEmployeeTimeBank,
   buildTeamTimeBank,
   isValidYearMonth,
+  yearMonthToFirstDay,
   yearMonthToLastDay,
   type EmployeeTimeBankSummary,
   type TeamTimeBankReport,
@@ -17,8 +19,9 @@ import {
 } from "@/lib/time-bank";
 
 const PAGE_SIZE = 1000;
+const MIN_START_DATE = yearMonthToFirstDay(TIME_BANK_MIN_START_MONTH);
 
-/** Busca todos os apontamentos (não rejeitados) até `toDate`, paginando além do limite padrão de 1000 linhas. */
+/** Busca todos os apontamentos (não rejeitados) a partir do mês inicial até `toDate`, paginando além do limite padrão de 1000 linhas. */
 async function fetchAllEntriesUpTo(
   supabase: Awaited<ReturnType<typeof createClient>>,
   toDate: string,
@@ -32,6 +35,7 @@ async function fetchAllEntriesUpTo(
       .from("time_entries")
       .select("employee_id, entry_date, minutes, status")
       .neq("status", "rejeitado")
+      .gte("entry_date", MIN_START_DATE)
       .lte("entry_date", toDate)
       .order("entry_date", { ascending: true })
       .order("id", { ascending: true })
@@ -70,6 +74,7 @@ async function fetchAdjustmentsSafely(
     let query = supabase
       .from("time_bank_adjustments")
       .select("id, employee_id, reference_month, minutes, kind, notes, created_at, created_by")
+      .gte("reference_month", MIN_START_DATE)
       .lte("reference_month", toFirstDay)
       .order("reference_month", { ascending: true })
       .order("created_at", { ascending: true });
@@ -124,7 +129,8 @@ async function fetchAdjustmentsSafely(
 export async function getTeamTimeBankReport(requestedMonth?: string): Promise<TeamTimeBankReport> {
   const { tenant } = await requireRole(["admin", "gestor"]);
   const today = todayISO();
-  const selectedMonth = isValidYearMonth(requestedMonth) ? requestedMonth : today.slice(0, 7);
+  const rawMonth = isValidYearMonth(requestedMonth) ? requestedMonth : today.slice(0, 7);
+  const selectedMonth = rawMonth < TIME_BANK_MIN_START_MONTH ? TIME_BANK_MIN_START_MONTH : rawMonth;
   const cutoffDate = yearMonthToLastDay(selectedMonth);
   const cutoffMonthFirstDay = `${selectedMonth}-01`;
 
@@ -139,7 +145,8 @@ export async function getTeamTimeBankReport(requestedMonth?: string): Promise<Te
     supabase
       .from("employee_leaves")
       .select("employee_id, start_date, end_date, type")
-      .lte("start_date", cutoffDate),
+      .lte("start_date", cutoffDate)
+      .gte("end_date", MIN_START_DATE),
     fetchAdjustmentsSafely(supabase, cutoffMonthFirstDay),
   ]);
 
@@ -177,7 +184,8 @@ export async function getMyTimeBankSummary(
   if (!employeeId) return null;
 
   const today = todayISO();
-  const selectedMonth = isValidYearMonth(requestedMonth) ? requestedMonth : today.slice(0, 7);
+  const rawMonth = isValidYearMonth(requestedMonth) ? requestedMonth : today.slice(0, 7);
+  const selectedMonth = rawMonth < TIME_BANK_MIN_START_MONTH ? TIME_BANK_MIN_START_MONTH : rawMonth;
   const cutoffDate = yearMonthToLastDay(selectedMonth);
   const cutoffMonthFirstDay = `${selectedMonth}-01`;
 
@@ -189,7 +197,8 @@ export async function getMyTimeBankSummary(
       .from("employee_leaves")
       .select("employee_id, start_date, end_date, type")
       .eq("employee_id", employeeId)
-      .lte("start_date", cutoffDate),
+      .lte("start_date", cutoffDate)
+      .gte("end_date", MIN_START_DATE),
     fetchAdjustmentsSafely(supabase, cutoffMonthFirstDay, employeeId),
   ]);
 

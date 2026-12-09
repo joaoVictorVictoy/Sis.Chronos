@@ -152,8 +152,8 @@ describe("buildEmployeeTimeBank", () => {
 
   it("resets history start when a saldo_inicial adjustment is recorded", () => {
     const entries: TimeBankEntryInput[] = [
-      // Old incomplete month (would otherwise create huge debt)
-      { employee_id: "emp-1", entry_date: "2026-09-15", minutes: 480, status: "aprovado" },
+      // October month (would otherwise create huge debt)
+      { employee_id: "emp-1", entry_date: "2026-10-15", minutes: 480, status: "aprovado" },
       // Dec 2026 (up to Dec 2 = 2 business days = 16h = 960 min)
       { employee_id: "emp-1", entry_date: "2026-12-01", minutes: 960, status: "aprovado" },
     ];
@@ -184,6 +184,42 @@ describe("buildEmployeeTimeBank", () => {
     expect(res.currentMonth.previousAccumulatedMinutes).toBe(0);
     expect(res.currentMonth.rawBalanceMinutes).toBe(0);
     expect(res.currentMonth.accumulatedBalanceMinutes).toBe(300); // +5h
+  });
+
+  it("ignores entries and adjustments prior to October 2026 by default", () => {
+    // 2026-10 has 22 business days (22 * 8h = 176h = 10560 min)
+    const entries: TimeBankEntryInput[] = [
+      { employee_id: "emp-1", entry_date: "2026-08-10", minutes: 480, status: "aprovado" }, // ignored
+      { employee_id: "emp-1", entry_date: "2026-09-10", minutes: 480, status: "aprovado" }, // ignored
+      { employee_id: "emp-1", entry_date: "2026-10-05", minutes: 10680, status: "aprovado" }, // +2h in Oct
+    ];
+    const adjustments: TimeBankAdjustmentRecord[] = [
+      {
+        id: "adj-old",
+        employee_id: "emp-1",
+        reference_month: "2026-09-01",
+        minutes: -600, // ignored
+        kind: "ajuste",
+        notes: "Ajuste antigo",
+        created_at: "2026-09-10T08:00:00Z",
+      },
+    ];
+
+    const res = buildEmployeeTimeBank({
+      employee: baseEmployee,
+      tenantDefaultMonthlyHours: 168,
+      entries,
+      leaves: [],
+      adjustments,
+      selectedMonth: "2026-10",
+      today: "2026-12-09",
+    });
+
+    expect(res.history).toHaveLength(1);
+    expect(res.history[0].month).toBe("2026-10");
+    expect(res.currentMonth.previousAccumulatedMinutes).toBe(0);
+    expect(res.currentMonth.rawBalanceMinutes).toBe(120); // +2h
+    expect(res.currentMonth.accumulatedBalanceMinutes).toBe(120);
   });
 });
 

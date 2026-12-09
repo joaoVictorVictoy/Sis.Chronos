@@ -44,6 +44,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Locale } from "@/lib/i18n/config";
 import {
+  TIME_BANK_MIN_START_MONTH,
   formatSignedMinutes,
   formatUnsignedMinutes,
   formatYearMonthLabel,
@@ -300,8 +301,8 @@ export function TimeBankClient({
         title={isEn ? "Time Bank" : "Banco de Horas"}
         description={
           isEn
-            ? "Monthly and cumulative hours balance per team member, considering business days, vacations/medical leaves, and manual compensations."
-            : "Saldo mensal e acumulado de horas por colaborador, considerando dias úteis, férias/atestados abonados e compensações."
+            ? "Monthly and cumulative hours balance per team member starting October 2026, considering business days, vacations/medical leaves, and manual compensations."
+            : "Saldo mensal e acumulado de horas por colaborador a partir de Outubro/2026, considerando dias úteis, férias/atestados abonados e compensações."
         }
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -356,7 +357,7 @@ export function TimeBankClient({
               variant="outline"
               size="icon-sm"
               onClick={() => navigateToMonth(shiftYearMonth(report.selectedMonth, -1))}
-              disabled={isNavigating}
+              disabled={isNavigating || report.selectedMonth <= TIME_BANK_MIN_START_MONTH}
               aria-label={isEn ? "Previous month" : "Mês anterior"}
               className="cursor-pointer"
             >
@@ -409,6 +410,7 @@ export function TimeBankClient({
               id="month-picker"
               type="month"
               value={report.selectedMonth}
+              min={TIME_BANK_MIN_START_MONTH}
               max={todayMonth}
               onChange={(e) => {
                 if (e.target.value) navigateToMonth(e.target.value);
@@ -925,6 +927,7 @@ export function TimeBankClient({
                   id="adj-month"
                   type="month"
                   value={formMonth}
+                  min={TIME_BANK_MIN_START_MONTH}
                   onChange={(e) => setFormMonth(e.target.value)}
                   required
                 />
