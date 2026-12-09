@@ -13,6 +13,7 @@ export type ContractStatus = "ativo" | "pausado" | "encerrado";
 export type ExpenseCategory = "deslocamento" | "software" | "terceirizado" | "impostos" | "outros";
 export type ExpenseRecurrence = "pontual" | "mensal" | "bimestral" | "trimestral" | "semestral" | "anual";
 export type TimeEntryStatus = "pendente" | "aprovado" | "rejeitado";
+export type TimeBankAdjustmentKind = "ajuste" | "compensacao" | "quitacao" | "saldo_inicial";
 
 export type Database = {
   __InternalSupabase: {
@@ -642,6 +643,37 @@ export type Database = {
         };
         Insert: never;
         Update: never;
+        Relationships: [];
+      };
+      time_bank_adjustments: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          employee_id: string;
+          reference_month: string;
+          minutes: number;
+          kind: TimeBankAdjustmentKind;
+          notes: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          employee_id: string;
+          reference_month: string;
+          minutes: number;
+          kind?: TimeBankAdjustmentKind;
+          notes?: string | null;
+          created_by?: string | null;
+        };
+        Update: {
+          reference_month?: string;
+          minutes?: number;
+          kind?: TimeBankAdjustmentKind;
+          notes?: string | null;
+        };
         Relationships: [];
       };
     };

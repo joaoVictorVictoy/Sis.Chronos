@@ -9,10 +9,12 @@ import { createClient } from "@/lib/supabase/server";
 import { formatHours, formatPercent, todayISO } from "@/lib/format";
 import { resolvePeriod } from "@/lib/periods";
 import { analyzeMyHours, type MyHoursRow } from "@/lib/personal-analytics";
+import { getMyTimeBankSummary } from "@/lib/server/time-bank";
 import { BarList } from "../dashboard/charts";
 import { PeriodFilter } from "../dashboard/period-filter";
 import { DailyHoursChart } from "./daily-hours-chart";
 import { MissingDaysCard } from "./missing-days-card";
+import { TimeBankSummaryCard } from "./time-bank-summary-card";
 import type { LeaveRecord } from "./leaves-dialog";
 
 export const metadata = { title: "Minhas análises | Apontamento" };
@@ -94,7 +96,7 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
   }
 
   const supabase = await createClient();
-  const [{ data: breakdownData }, { data: leavesData }] = await Promise.all([
+  const [{ data: breakdownData }, { data: leavesData }, timeBankData] = await Promise.all([
     supabase.rpc("my_hours_breakdown", { p_from: period.from, p_to: period.to }),
     supabase
       .from("employee_leaves")
@@ -103,6 +105,7 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
       .lte("start_date", period.to)
       .gte("end_date", period.from)
       .order("start_date", { ascending: true }),
+    getMyTimeBankSummary(period.to.slice(0, 7)),
   ]);
   const rows = (breakdownData ?? []) as MyHoursRow[];
   const leaves = (leavesData ?? []) as LeaveRecord[];
@@ -173,6 +176,8 @@ export default async function MyAnalyticsPage({ searchParams }: PageProps<"/minh
           </Card>
         ) : null}
       </div>
+
+      {timeBankData ? <TimeBankSummaryCard summary={timeBankData.summary} /> : null}
 
       <Card>
         <CardHeader>
